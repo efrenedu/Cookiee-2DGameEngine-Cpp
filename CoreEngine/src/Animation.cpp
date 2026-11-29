@@ -4,7 +4,7 @@
 #include<fstream>
 #include<hash_support.h>
 #include<string>
-#include<texture.h>
+#include<EngineContext.h>
 
 //Free Memory of Animator System
 void Animator_System::Free_System(){
@@ -29,7 +29,7 @@ void Animator_System::Reserve_Memory(uint16_t count_animators,uint16_t count_ent
 }
 
 //Register Animator
-void Animator_System::register_Entity(uint16_t id,std::string source,textureManager_system* texture_sys){
+void Animator_System::register_Entity(uint16_t id,std::string source){
    Animator_Data new_animator;
    new_animator.loaded=false;
    new_animator.params_animator.assign(COUNT_CONDITIONS,0.0);
@@ -40,14 +40,14 @@ void Animator_System::register_Entity(uint16_t id,std::string source,textureMana
    }
    source=source.substr(source.find_last_of("/\\") + 1);
    source="assets\\animations\\"+source;
-   read_animationSource(new_animator,source.c_str(),texture_sys);
+   read_animationSource(new_animator,source.c_str());
    uint8_t new_index=list_animators.size();
    list_animators.push_back(new_animator);
    EntityToDense[id]=new_index;
 
 }
 //Read Animator JSON Source and Assign Values
-void Animator_System::read_animationSource(Animator_Data& anim,const char* src,textureManager_system* texture_sys){
+void Animator_System::read_animationSource(Animator_Data& anim,const char* src){
   std::ifstream file(src);
   if(!file.is_open()){
     return ;
@@ -72,7 +72,8 @@ void Animator_System::read_animationSource(Animator_Data& anim,const char* src,t
      std::cout<<"Error Reading Animator: Texture Source Not Indicated"<<std::endl;
      return;
   }
-  uint8_t tex_id=texture_sys->get_textureId_fromNameSource(texture_source.c_str());
+  textureManager_system texture_sys=EngineContext::get().get_texture_sys();
+  uint8_t tex_id=texture_sys.get_textureId_fromNameSource(texture_source.c_str());
   if(!json_dat.contains("Animations_Count")){
       std::cout<<"Error Reading Animator: Animations Count Not Found"<<std::endl;
       return;
@@ -119,7 +120,7 @@ void Animator_System::read_animationSource(Animator_Data& anim,const char* src,t
         row_sprite=sprite_node.value("Row",0);
         column_sprite=sprite_node.value("Column",0);
         uint16_t column_count;
-        uint16_t sprite_id=texture_sys->get_spriteby_grid(tex_id,row_sprite,column_sprite,column_count);
+        uint16_t sprite_id=texture_sys.get_spriteby_grid(tex_id,row_sprite,column_sprite,column_count);
         next_anim.frames.reserve(num_frames);
         auto frames_node=anim_node["Frames"];
         bool frames_correct=true;
@@ -270,7 +271,6 @@ void Animator_System::update_animator(uint16_t animator_index,float dt){
       }
       if(all_clear && target_next_anim<target.list_animations.size()){
 
-          std::cout<<"Change Animation"<<std::endl;
           change_anim=anim_target.transition_Animations[i];
           anim_target.actual_frame=0;
           anim_target.time_elapsed_last_frame=0.0f;
@@ -338,6 +338,12 @@ bool Animator_System::verify_condition(float value_param,Condition_Animation tar
 
 //Get the Animator by Id
 Animator_Data* Animator_System:: get_animator(uint16_t id){
+   if(id>=EntityToDense.size()){
+      return NULL;
+   }
+   if(EntityToDense[id]>=list_animators.size()){
+      return NULL;
+   }
    return &list_animators[EntityToDense[id]];
 }
 
@@ -383,4 +389,28 @@ float Animator_System::get_param_value(uint16_t id,uint8_t param_id){
      return 0.0;
   }
   return anim->params_animator[param_id];
+}
+
+//Exposed Function to Lua
+int Animator_System::lua_setNumeric_param_Value(lua_State* L){
+   uint16_t id_entity=static_cast<uint16_t>(lua_tointeger(L,1));
+   uint8_t id_param=static_cast<uint8_t>(lua_tointeger(L,2));
+   float val=(float) lua_tonumber(L,3);
+
+   EngineContext::get().get_scene().get_animator_sys()->set_Numericparam_value(id_entity,id_param,val);
+   return 0;
+}
+int Animator_System::lua_setBoolean_param_Value(lua_State* L){
+   uint16_t id_entity=static_cast<uint16_t>(lua_tointeger(L,1));
+   uint8_t id_param=static_cast<uint8_t>(lua_tointeger(L,2));
+   bool val=(bool) lua_toboolean(L,3);
+   EngineContext::get().get_scene().get_animator_sys()->set_Boolparam_value(id_entity,id_param,val);
+   return 0;
+}
+int Animator_System::lua_getParam_Value(lua_State* L){
+   uint16_t id_entity=static_cast<uint16_t>(lua_tointeger(L,1));
+   uint8_t id_param=static_cast<uint8_t>(lua_tointeger(L,2));
+   float val=EngineContext::get().get_scene().get_animator_sys()->get_param_value(id_entity,id_param);
+   lua_pushnumber(L,static_cast<lua_Number>(val));
+   return 1;
 }

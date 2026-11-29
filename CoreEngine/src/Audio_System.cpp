@@ -353,3 +353,36 @@ void Audio_System:: set_music_volume(float val){
       }
    }
 }
+
+
+//Exposed Functions to Lua
+int Audio_System::Lua_play_sound(lua_State* L){
+   uint8_t sound_index=static_cast<uint8_t>(lua_tonumber(L,1));
+   float pitch=(float)lua_tonumber(L,2);
+   float min_dist=(float)lua_tonumber(L,3);
+   float max_dist=(float)lua_tonumber(L,4);
+   float posx=(float)lua_tonumber(L,5);
+   float posy=(float)lua_tonumber(L,6);
+   EngineContext::get().get_audio().play_sound(sound_index,pitch,min_dist,max_dist,posx,posy);
+   return 0;
+
+}
+int Audio_System:: Lua_play_music(lua_State* L){
+   uint8_t music_index=static_cast<uint8_t>(lua_tointeger(L,1));
+   bool loop=(bool)lua_toboolean(L,2);
+   uint16_t fadein=static_cast<uint16_t>(lua_tointeger(L,3));
+   EngineContext::get().get_audio().play_music(music_index,loop,fadein);
+   return 0;
+}
+int Audio_System::Lua_stop_music(lua_State* L){
+   uint8_t music_index=static_cast<uint8_t>(lua_tointeger(L,1));
+   uint16_t fadeout=static_cast<uint16_t>(lua_tointeger(L,2));
+   EngineContext::get().get_audio().stop_music(music_index,fadeout);
+   return 0;
+}
+int Audio_System::Lua_resume_music(lua_State* L){
+   uint8_t music_index=static_cast<uint8_t>(lua_tointeger(L,1));
+   uint16_t fadein=static_cast<uint16_t>(lua_tointeger(L,2));
+   EngineContext::get().get_audio().resume_music(music_index,fadein);
+   return 0;
+}

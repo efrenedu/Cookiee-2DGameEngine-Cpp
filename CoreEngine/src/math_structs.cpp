@@ -1,6 +1,7 @@
 #include "math_structs.h"
 #include<iostream>
 #include<vector2.h>
+#include<EngineContext.h>
 
 /*Math G Methods*/
 
@@ -162,3 +163,77 @@ const std::vector<float> Math_G::Smooth_Vector(float x_target,float y_target,flo
  const float Math_G::lerp_Value(float start_val,float end_val,float alpha){
     return start_val+((end_val-start_val)*alpha);
  }
+
+
+ //Exposed Functions to lua
+
+int Math_lua::lua_toDegree(lua_State* L){
+    float val=(float)lua_tonumber(L,1);
+    lua_pushnumber(L,static_cast<lua_Number>(Math_G::to_degree(val)));
+    return 1;
+}
+int Math_lua::lua_toRadians(lua_State* L){
+    float val=(float)lua_tonumber(L,1);
+    lua_pushnumber(L,static_cast<lua_Number>(Math_G::to_rad(val)));
+    return 1;
+}
+int Math_lua::lua_clamp(lua_State* L){
+    float val=(float)lua_tonumber(L,1);
+    float min_val=(float)lua_tonumber(L,2);
+    float max_val=(float)lua_tonumber(L,3);
+    lua_pushnumber(L,static_cast<lua_Number>(Math_G::Clamp(val,min_val,max_val)));
+    return 1;
+}
+int Math_lua:: lua_customRandom(lua_State *L){
+    int32_t mod=static_cast<int32_t>(lua_tointeger(L,1));
+    int32_t param1=static_cast<int32_t>(lua_tointeger(L,2));
+    int32_t param2=static_cast<int32_t>(lua_tointeger(L,3));
+    int32_t initial_seed=static_cast<int32_t>(lua_tointeger(L,4));
+    lua_pushinteger(L,static_cast<lua_Integer>(Math_G::get_random(mod,param1,param2,initial_seed)));
+    return 1;
+}
+int Math_lua::lua_abs(lua_State* L){
+    float val=(float)lua_tonumber(L,1);
+    lua_pushnumber(L,static_cast<lua_Number>(Math_G::Abs(val)));
+    return 1;
+}
+int Math_lua::lua_pow(lua_State* L){
+    float val=(float)lua_tonumber(L,1);
+    float pow_val=(float)lua_tonumber(L,2);
+
+    lua_pushnumber(L,static_cast<lua_Number>(Math_G::Pow(val,pow_val)));
+    return 1;
+}
+int Math_lua::lua_cos(lua_State* L){
+    float val=(float)lua_tonumber(L,1);
+    lua_pushnumber(L,static_cast<lua_Number>(Math_G::Cos(val)));
+    return 1;
+}
+int Math_lua::lua_acos(lua_State* L){
+    float val=(float)lua_tonumber(L,1);
+    lua_pushnumber(L,static_cast<lua_Number>(Math_G::Acos(val)));
+    return 1;
+}
+int Math_lua:: lua_sin(lua_State* L){
+    float val=(float)lua_tonumber(L,1);
+    lua_pushnumber(L,static_cast<lua_Number>(Math_G::Asin(val)));
+    return 1;
+}
+int Math_lua:: lua_asin(lua_State* L){
+    float val=(float)lua_tonumber(L,1);
+    lua_pushnumber(L,static_cast<lua_Number>(Math_G::Asin(val)));
+    return 1;
+}
+int Math_lua:: lua_atan2(lua_State* L){
+    float x=(float)lua_tonumber(L,1);
+    float y=(float)lua_tonumber(L,2);
+    lua_pushnumber(L,static_cast<lua_Number>(Math_G::Atan2(x,y)));
+    return 1;
+}
+int Math_lua:: lua_lerp(lua_State* L){
+    float start_val=(float)lua_tonumber(L,1);
+    float end_val=(float)lua_tonumber(L,2);
+    float alpha=(float)lua_tonumber(L,3);
+    lua_pushnumber(L,static_cast<lua_Number>(Math_G::lerp_Value(start_val,end_val,alpha)));
+    return 1;
+}

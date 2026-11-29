@@ -188,7 +188,7 @@ struct Bitmap_Font{
 struct Dinamic_Text{
     SDL_Texture* tex;
     SDL_Rect text_rect;
-    bool availbale;
+    bool available;
 };
 
 //System for Manage the Fonts
@@ -196,7 +196,7 @@ struct Fonts_System{
   public:
     void Init();
     void reserve_memory(uint8_t num_fonts);
-    void free_System();
+    void free_System(bool total_clear=false);
     void add_font(const char* src,uint32_t hash_name,Font_params params);
     uint8_t get_FontId(uint32_t hash_name);
     Bitmap_Font* get_font(uint8_t id);

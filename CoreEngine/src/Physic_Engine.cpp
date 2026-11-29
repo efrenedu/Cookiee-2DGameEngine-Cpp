@@ -6,6 +6,7 @@
 #include "Converter.h"
 #include<iostream>
 #include "math_structs.h"
+#include<EngineContext.h>
 
 
 /*Methods for Contact Listener*/
@@ -26,13 +27,13 @@ void contactListener::BeginContact(b2Contact* contact){
    b2Filter filterB=fixtureB->GetFilterData();
 
    if(sensorA || sensorB ){
-      engine_sys->add_TriggerEvent(entityA,entityB,true);
+      EngineContext::get().get_physic().add_TriggerEvent(entityA,entityB,true);
    }
    else{
       b2WorldManifold worldManifold;
       contact->GetWorldManifold(&worldManifold);
       b2Vec2 norm=worldManifold.normal;
-      engine_sys->add_CollisionEvent(entityA,entityB,norm.x,norm.y,true);
+      EngineContext::get().get_physic().add_CollisionEvent(entityA,entityB,norm.x,norm.y,true);
    }
 }
 
@@ -50,13 +51,13 @@ void contactListener::EndContact(b2Contact* contact){
    uint16_t entityB= static_cast<uint16_t>(data_fixtureB & 0xFFFF);
 
    if(sensorA || sensorB ){
-       engine_sys->add_TriggerEvent(entityA,entityB,false);
+      EngineContext::get().get_physic().add_TriggerEvent(entityA,entityB,false);
    }
    else{
       b2WorldManifold worldManifold;
       contact->GetWorldManifold(&worldManifold);
       b2Vec2 norm=worldManifold.normal;
-      engine_sys->add_CollisionEvent(entityA,entityB,norm.x,norm.y,false);
+      EngineContext::get().get_physic().add_CollisionEvent(entityA,entityB,norm.x,norm.y,false);
    }
 }
 
@@ -81,12 +82,12 @@ void contactListener::PreSolve(b2Contact* contact, const b2Manifold* oldManifold
 //Physic Engine System methods
 
 //init the System
-void Physic_Engine_System::Init(Scene* target_scene,float gravity,float grav_dirX,float grav_dirY){
+void Physic_Engine_System::Init(float gravity,float grav_dirX,float grav_dirY){
    b2Vec2 gravity_dir(gravity*grav_dirX,gravity*grav_dirY);
    world=new b2World(gravity_dir);
-   listener=new contactListener(target_scene,this);
+   listener=new contactListener();
    world->SetContactListener(listener);
-   target_scene->get_joint_sys()->Init(this);
+   EngineContext::get().get_scene().get_joint_sys()->Init(this);
    accumul_steps=0;
    time_steps=1.0/60.0f;
    posIterations=3;
@@ -95,27 +96,23 @@ void Physic_Engine_System::Init(Scene* target_scene,float gravity,float grav_dir
 }
 
 //Load and Buildthe Bodies of Physic World from the Scene
-void Physic_Engine_System::loadWorld(Scene* target_scene){
-   if(target_scene==NULL){
-      std::cout<<"Scene Invalid"<<std::endl;
-      return;
-   }
+void Physic_Engine_System::loadWorld(){
+
    if(world==NULL){
        std::cout<<"World Invalid"<<std::endl;
        return;
    }
    reset_world();
    destroy_joint_queue.clear();
-   Physic_Material_System* physic_materials=target_scene->get_physic_material_sys();
-   Transform_System* transform_sys=target_scene->get_transform_sys();
-   Collider_System* collider_sys=target_scene->get_collider_sys();
-   RigidBody_System* rigidbody_sys=target_scene->get_rigidbody_sys();
+   Transform_System* transform_sys=EngineContext::get().get_scene().get_transform_sys();
+   Collider_System* collider_sys=EngineContext::get().get_scene().get_collider_sys();
+   RigidBody_System* rigidbody_sys=EngineContext::get().get_scene().get_rigidbody_sys();
 
-   uint16_t count_entities=target_scene->get_count_entities();
+   uint16_t count_entities=EngineContext::get().get_scene().get_count_entities();
    std::vector<uint16_t> has_joint;
    for(uint16_t i=0;i<count_entities;i++){
        Transform_Data* transform_entity=transform_sys->get_transform(i);
-       std::bitset<64> mask_entity=target_scene->get_mask(i);
+       std::bitset<64> mask_entity=EngineContext::get().get_scene().get_mask(i);
        if(HasComponentBit(mask_entity,components_types::COLLIDER_COMP)==false){
             continue;
        }
@@ -156,7 +153,6 @@ void Physic_Engine_System::loadWorld(Scene* target_scene){
           bddefs.allowSleep=rigidbody_dat->can_sleep;
           bddefs.gravityScale=rigidbody_dat->gravity_scale;
           bddefs.angle=angle;
-          std::cout<<angle<<std::endl;
           bddefs.bullet=false;
           bddefs.fixedRotation=rigidbody_dat->lock_rotations;
           mass=rigidbody_dat->mass;
@@ -181,12 +177,12 @@ void Physic_Engine_System::loadWorld(Scene* target_scene){
           rigidbody_dat->offsetCenterX=half_sz_x;
           rigidbody_dat->offsetCenterY=half_sz_y;
        }
-       build_fixture(bd,physic_materials,collider_entity,mass,Math_G::to_rad(transform_entity->angle),i);
+       build_fixture(bd,collider_entity,mass,Math_G::to_rad(transform_entity->angle),i);
 
        bd->GetUserData().pointer=static_cast<uintptr_t>(i);
 
    }
-   Joint_System* joint_sys=target_scene->get_joint_sys();
+   Joint_System* joint_sys=EngineContext::get().get_scene().get_joint_sys();
    for (uint16_t index:has_joint){
        RigidBody_Data* rbA=rigidbody_sys->get_body(index);
        if(rbA==NULL){
@@ -198,7 +194,7 @@ void Physic_Engine_System::loadWorld(Scene* target_scene){
        Weld_Join_Data* weld_joint=joint_sys->get_weld_joint(index);
        Pulley_Join_Data* pulley_joint=joint_sys->get_pulley_joint(index);
        if(distance_joint!=NULL){
-         std::bitset<64> maskB=target_scene->get_mask(distance_joint->header.entityB);
+         std::bitset<64> maskB=EngineContext::get().get_scene().get_mask(distance_joint->header.entityB);
          if(HasComponentBit(maskB,RIGIDBODY_COMP)==false){
             continue;
          }
@@ -209,12 +205,12 @@ void Physic_Engine_System::loadWorld(Scene* target_scene){
          }
          add_jointToworld(distance_joint,rbA->b2bodyPtr,rbB->b2bodyPtr);
          if(distance_joint->header.removeOnBuild){
-            target_scene->remove_Jointcomponent(index,JointFlag_Distance);
+            EngineContext::get().get_scene().remove_Jointcomponent(index,JointFlag_Distance);
          }
        }
        if(revolute_joint!=NULL){
 
-           std::bitset<64> maskB=target_scene->get_mask(revolute_joint->header.entityB);
+           std::bitset<64> maskB=EngineContext::get().get_scene().get_mask(revolute_joint->header.entityB);
            if(HasComponentBit(maskB,RIGIDBODY_COMP)==false){
               continue;
            }
@@ -224,12 +220,12 @@ void Physic_Engine_System::loadWorld(Scene* target_scene){
            }
            add_jointToworld(revolute_joint,rbA->b2bodyPtr,rbB->b2bodyPtr);
            if(revolute_joint->header.removeOnBuild){
-               target_scene->remove_Jointcomponent(index,JointFlag_Revolute);
+               EngineContext::get().get_scene().remove_Jointcomponent(index,JointFlag_Revolute);
            }
        }
        if(prismatic_joint!=NULL){
 
-           std::bitset<64> maskB=target_scene->get_mask(prismatic_joint->header.entityB);
+           std::bitset<64> maskB=EngineContext::get().get_scene().get_mask(prismatic_joint->header.entityB);
            if(HasComponentBit(maskB,RIGIDBODY_COMP)==false){
               continue;
            }
@@ -239,11 +235,11 @@ void Physic_Engine_System::loadWorld(Scene* target_scene){
            }
            add_jointToworld(prismatic_joint,rbA->b2bodyPtr,rbB->b2bodyPtr);
            if(prismatic_joint->header.removeOnBuild){
-              target_scene->remove_Jointcomponent(index,JointFlag_Prismatic);
+              EngineContext::get().get_scene().remove_Jointcomponent(index,JointFlag_Prismatic);
            }
        }
        if(weld_joint!=NULL){
-           std::bitset<64> maskB=target_scene->get_mask(weld_joint->header.entityB);
+           std::bitset<64> maskB=EngineContext::get().get_scene().get_mask(weld_joint->header.entityB);
 
            if(HasComponentBit(maskB,RIGIDBODY_COMP)==false){
               continue;
@@ -254,12 +250,12 @@ void Physic_Engine_System::loadWorld(Scene* target_scene){
            }
            add_jointToworld(weld_joint,rbA->b2bodyPtr,rbB->b2bodyPtr);
            if(weld_joint->header.removeOnBuild){
-            target_scene->remove_Jointcomponent(index,JointFlag_Weld);
+              EngineContext::get().get_scene().remove_Jointcomponent(index,JointFlag_Weld);
            }
        }
        if(pulley_joint!=NULL){
 
-           std::bitset<64> maskB=target_scene->get_mask(pulley_joint->header.entityB);
+           std::bitset<64> maskB=EngineContext::get().get_scene().get_mask(pulley_joint->header.entityB);
            if(HasComponentBit(maskB,RIGIDBODY_COMP)==false){
               continue;
            }
@@ -269,7 +265,7 @@ void Physic_Engine_System::loadWorld(Scene* target_scene){
            }
            add_jointToworld(pulley_joint,rbA->b2bodyPtr,rbB->b2bodyPtr);
            if(pulley_joint->header.removeOnBuild){
-               target_scene->remove_Jointcomponent(index,JointFlag_Pulley);
+              EngineContext::get().get_scene().remove_Jointcomponent(index,JointFlag_Pulley);
            }
        }
    }
@@ -299,6 +295,7 @@ void Physic_Engine_System::reset_world(){
    }
    collisions_queue.clear();
    triggers_queue.clear();
+   destroy_joint_queue.clear();
 }
 
 //Free Memory of System
@@ -316,13 +313,16 @@ void Physic_Engine_System::clear_world(){
 }
 
 //Update the World state abd Components from Scene Data
-void Physic_Engine_System::update(Scene* target_scene){
+void Physic_Engine_System::update(){
+   if(EngineContext::get().is_paused()){
+      return;
+   }
    b2Body* bd=world->GetBodyList();
-   Transform_System* transform_sys=target_scene->get_transform_sys();
-   Collider_System* collider_sys=target_scene->get_collider_sys();
-   RigidBody_System* rigidbody_sys=target_scene->get_rigidbody_sys();
-   Physic_Material_System* physic_material_sys=target_scene->get_physic_material_sys();
-   Joint_System* joint_sys=target_scene->get_joint_sys();
+   Transform_System* transform_sys=EngineContext::get().get_scene().get_transform_sys();
+   Collider_System* collider_sys=EngineContext::get().get_scene().get_collider_sys();
+   RigidBody_System* rigidbody_sys=EngineContext::get().get_scene().get_rigidbody_sys();
+   Physic_Material_System physic_material_sys=EngineContext::get().get_physic_mat_sys();
+   Joint_System* joint_sys=EngineContext::get().get_scene().get_joint_sys();
 
    while(bd!=NULL){
       if(bd->IsEnabled()==false){
@@ -331,7 +331,7 @@ void Physic_Engine_System::update(Scene* target_scene){
       }
       uint16_t id=static_cast<uint16_t>(bd->GetUserData().pointer);
       Transform_Data* transform_entity=transform_sys->get_transform(id);
-      std::bitset<64> mask=target_scene->get_mask(id);
+      std::bitset<64> mask=EngineContext::get().get_scene().get_mask(id);
       if(HasComponentBit(mask,components_types::COLLIDER_COMP)==false){
            bd=bd->GetNext();
            continue;
@@ -340,7 +340,7 @@ void Physic_Engine_System::update(Scene* target_scene){
       b2Fixture* fixtures= bd->GetFixtureList();
 
       //Update Fixture data from Collider
-      Physic_Material_Data* material=physic_material_sys->get_material(collider->material_id);
+      Physic_Material_Data* material=physic_material_sys.get_material(collider->material_id);
       while(fixtures!=NULL){
          uint32_t data_fixture=static_cast<uint32_t>(fixtures->GetUserData().pointer);
          int8_t id_fixture=((data_fixture>>16)&0xFF);
@@ -418,15 +418,18 @@ void Physic_Engine_System::update(Scene* target_scene){
       }
 
       if(bd->IsAwake()==true && has_changed==true){
-         target_scene->transform_change(id);
+         EngineContext::get().get_scene().transform_change(id);
       }
       bd=bd->GetNext();
    }
 }
 
 //update the world Physics and Forces On the RigidBodies of Scenes
-void Physic_Engine_System::update_world(float dt,Scene* target_scene){
+void Physic_Engine_System::update_world(float dt){
    if(dt>1.0){
+      return;
+   }
+   if(EngineContext::get().is_paused()){
       return;
    }
    verify_destroy_joints();
@@ -440,15 +443,12 @@ void Physic_Engine_System::update_world(float dt,Scene* target_scene){
 
    }
 
-   if(target_scene==NULL){
-      return;
-   }
    for(contactTriggerData trigger:triggers_queue){
        uint16_t entityA=trigger.entityA;
        uint16_t entityB=trigger.entityB;
        bool begin_ev=trigger.begin_ev;
-       target_scene->Execute_Trigger_Ev(entityA,entityB,begin_ev);
-       target_scene->Execute_Trigger_Ev(entityB,entityA,begin_ev);
+       EngineContext::get().get_scene().Execute_Trigger_Ev(entityA,entityB,begin_ev);
+       EngineContext::get().get_scene().Execute_Trigger_Ev(entityB,entityA,begin_ev);
 
    }
    for(contactCollisionData collision:collisions_queue){
@@ -457,22 +457,21 @@ void Physic_Engine_System::update_world(float dt,Scene* target_scene){
        bool begin_ev=collision.begin_ev;
        float normal_x=collision.normal_x;
        float normal_y=collision.normal_y;
-       target_scene->Execute_Collision_Ev(entityA,entityB,normal_x,normal_y,begin_ev);
-       target_scene->Execute_Collision_Ev(entityB,entityA,normal_x,normal_y,begin_ev);
+       EngineContext::get().get_scene().Execute_Collision_Ev(entityA,entityB,normal_x,normal_y,begin_ev);
+       EngineContext::get().get_scene().Execute_Collision_Ev(entityB,entityA,normal_x,normal_y,begin_ev);
 
    }
    triggers_queue.clear();
    collisions_queue.clear();
-
    b2Body* bd=world->GetBodyList();
-   RigidBody_System* rigid_body_sys=target_scene->get_rigidbody_sys();
+   RigidBody_System* rigid_body_sys=EngineContext::get().get_scene().get_rigidbody_sys();
    while(bd!=NULL){
       if(bd->IsEnabled()==false){
          bd=bd->GetNext();
          continue;
       }
       uint16_t id=static_cast<uint16_t>(bd->GetUserData().pointer);
-      std::bitset<64> mask_target=target_scene->get_mask(id);
+      std::bitset<64> mask_target=EngineContext::get().get_scene().get_mask(id);
 
       if(HasComponentBit(mask_target,components_types::RIGIDBODY_COMP)==true){
           RigidBody_Data* rb=rigid_body_sys->get_body(id);
@@ -484,6 +483,7 @@ void Physic_Engine_System::update_world(float dt,Scene* target_scene){
       }
       bd=bd->GetNext();
    }
+
 }
 
 
@@ -581,7 +581,7 @@ void Physic_Engine_System::add_jointToworld(Pulley_Join_Data* joint_data,b2Body*
 }
 
 //Build the Fixtures of Body
-void Physic_Engine_System::build_fixture(b2Body* bd,Physic_Material_System* physyic_material_sys,Collider_Data* col,float mass_body,float angl,uint16_t index_entity){
+void Physic_Engine_System::build_fixture(b2Body* bd ,Collider_Data* col,float mass_body,float angl,uint16_t index_entity){
     if(bd==NULL || col==NULL){
          return;
     }
@@ -589,7 +589,7 @@ void Physic_Engine_System::build_fixture(b2Body* bd,Physic_Material_System* phys
     b2PolygonShape Boxshape;
     b2CircleShape shape_circle;
     b2FixtureDef fixturedef;
-    Physic_Material_Data* material=physyic_material_sys->get_material(col->material_id);
+    Physic_Material_Data* material=EngineContext::get().get_physic_mat_sys().get_material(col->material_id);
     float density=0.0f;
     float restitution=0;
     float friction=0;
@@ -721,6 +721,9 @@ void Physic_Engine_System::update_joinData(uint16_t index,Joint_System* joint_sy
   if(joint_sys==NULL){
       return;
   }
+  if(EngineContext::get().is_paused()){
+      return;
+   }
   Distance_Join_Data* distance=joint_sys->get_distance_joint(index);
   Revolute_Join_Data* revolute=joint_sys->get_revolute_joint(index);
   Prismatic_Join_Data* prismatic=joint_sys->get_prismatic_joint(index);
@@ -855,3 +858,21 @@ void Physic_Engine_System::add_TriggerEvent(uint16_t entityA,uint16_t entityB,bo
    triggers_queue.push_back({entityA,entityB,begin_ev});
 }
 
+//Exposed Function to Lua For Raycast
+int Physic_Engine_System::Lua_RayCast(lua_State* L){
+   float x=(float)lua_tonumber(L,1);
+   float y=(float)lua_tonumber(L,2);
+   float dirx=(float) lua_tonumber(L,3);
+   float diry=(float)lua_tonumber(L,4);
+   float magnitude=(float)lua_tonumber(L,5);
+   uint16_t bits_raycast=static_cast<uint16_t>(lua_tonumber(L,6));
+
+   RayCastHit hit=EngineContext::get().get_physic().RayCast(x,y,dirx,diry,magnitude,bits_raycast);
+   lua_pushboolean(L,hit.hit);
+   lua_pushnumber(L,static_cast<lua_Number>(hit.hit_entity));
+   lua_pushnumber(L,static_cast<lua_Number>(hit.normal.x));
+   lua_pushnumber(L,static_cast<lua_Number>(hit.normal.y));
+   lua_pushnumber(L,static_cast<lua_Number>(hit.hit_point.x));
+   lua_pushnumber(L,static_cast<lua_Number>(hit.hit_point.y));
+   return 6;
+}

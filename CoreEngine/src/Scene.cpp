@@ -3,12 +3,12 @@
 #include "math_structs.h"
 
 //Init the Scene  and Systems of It using Config Game Data
-bool Scene::Init(ma_engine* engine){
+bool Scene::Init(){
    std::unordered_map<std::string,std::unordered_map<std::string,std::string>>game_config=EngineContext::get().get_config().get_allConfig();
-   next_scene=-1;
    if(game_config.find("Scenes")!=game_config.end()){
       std::unordered_map<std::string,std::string> scenes_config=game_config["Scenes"];
       uint8_t num_scenes=0;
+      std::vector<std::string> list_scenes;
       if(scenes_config.find("Scene_Count")!=scenes_config.end()){
          num_scenes=Converter::strTo_UInt(scenes_config["Scene_Count"]);
       }
@@ -18,6 +18,11 @@ bool Scene::Init(ma_engine* engine){
         if(scenes_config.find(target_id)!=scenes_config.end()){
             list_scenes.push_back(scenes_config[target_id]);
          }
+      }
+      bool success_manager=EngineContext::get().get_scene_manager().Init(list_scenes);
+      if(success_manager==false){
+          std::cout<<"Fail Getting Scenes"<<std::endl;
+          return false;
       }
    }
    float music_volume=1.0;
@@ -31,16 +36,8 @@ bool Scene::Init(ma_engine* engine){
         audio_volume=Math_G::Clamp(Converter::strTo_Float(audio_config["Sfx_Volume"]),0,1.0);
       }
    }
-   if(list_scenes.size()<=0){
-      std::cout<<"Fail Getting Scenes"<<std::endl;
-      return false;
-   }
-   if(script_sys.Init()==false){
-      return false;
-   }
-   fonts_sys.Init();
-   next_scene=0;
-   audio_sys.Init_System(engine,music_volume,audio_volume);
+   EngineContext::get().get_audio().set_music_volume(music_volume);
+   EngineContext::get().get_audio().set_sfx_volume(audio_volume);
    quatree_sys.Init(3);
    last_entity=0;
    entities_changes_transform=true;
@@ -51,8 +48,6 @@ bool Scene::Init(ma_engine* engine){
 //Free Memory of Scene and Systems
 void Scene::free_memory(){
 
-   sys_textures.free_memory();
-   audio_sys.Free_System();
    render_sys.free_system();
    transf_sys.free_system();
    collider_sys.free_system();
@@ -62,14 +57,21 @@ void Scene::free_memory(){
    spriteComposerSys.Free_Memory();
    UI_sys.Free_Memory();
    quatree_sys.clear_World();
-   fonts_sys.free_System();
    components_masks.clear();
-   list_scenes.clear();
+   player_sys.free_system();
+   sys_tilemap.free_system();
+   main_camera.reset();
+   ui_entities.clear();
+   headers_entities.clear();
+   last_entity=0;
+
+
 }
 
 //Reserve Memory for Each Component System
 void Scene::reserve_memory(int16_t num_elements,map<uint8_t,uint16_t> components_count){
     components_masks.reserve(num_elements);
+    headers_entities.reserve(num_elements);
     for (uint8_t i=0;i<COMP_COUNT;i++){
         switch(i){
             case components_types::TRANSFORM_COMP:{
@@ -108,6 +110,12 @@ void Scene::reserve_memory(int16_t num_elements,map<uint8_t,uint16_t> components
               player_sys.reserve_memory(components_count[i],num_elements,0xFFFF);
               break;
            }
+           case components_types::ENEMY_COMP:{
+              enemy_sys.Reserve_Memory(components_count[i],num_elements);
+           }
+           case components_types::INTERACTUABLE_COMP:{
+               interactuable_sys.reserve_memory(components_count[i],num_elements);
+           }
            default:{
                break;
             }
@@ -122,15 +130,17 @@ void Scene::update_scene(float dt){
       return;
    }
    UI_sys.update(dt,ui_entities);
-   audio_sys.update_system();
    anim_sys.update_system(dt);
    UI_sys.update_Widgets_Sprites(this,ui_entities);
-
    uint8_t draw_request=REDRAW_NONE;
    //update entities scripts
    std::vector<uint16_t> near_camera=main_camera.get_NearEntities();
    for(uint16_t index:near_camera){
       std::bitset<64> mask=components_masks[index];
+      Entity_Header header=headers_entities[index];
+      if(header.active_state==false){
+          continue;
+      }
       if(HasComponentBit(mask,RIGIDBODY_COMP)){
           RigidBody_Data*rb=rigidbd_sys.get_body(index);
           if(rb->b2bodyPtr!=NULL){
@@ -147,7 +157,13 @@ void Scene::update_scene(float dt){
           }
       }
       if(HasComponentBit(mask,PLAYER_COMP)){
-           player_sys.update_player(mask,index,this,dt);
+           player_sys.update_player(index,dt);
+      }
+      else if(HasComponentBit(mask,ENEMY_COMP)){
+          enemy_sys.update_enemy(mask,index,this,dt);
+      }
+      if(HasComponentBit(mask,INTERACTUABLE_COMP)){
+         interactuable_sys.update_interactuable(mask,index,this,dt);
       }
       if(HasComponentBit(mask,ANIMATOR_COMP) && HasComponentBit(mask,RENDER_COMP)){
             Render_data* render=render_sys.get_render(index);
@@ -184,6 +200,12 @@ void Scene::update_scene(float dt){
 //Register the Entity in each Component System Requerid
 void Scene::register_entity(int16_t entity_Id,std::bitset<64> mask,const Entity_Props& props){
      components_masks.push_back(mask);
+     Entity_Header header;
+     header.active_state=props.get_bool("Entity_Active",true);
+     header.hash_name=props.get_uint("name",0xFFFFFFFF);
+     header.hash_tag=props.get_uint("tag",0xFFFFFFFF);
+     headers_entities.push_back(header);
+
      bool is_ui=false;
      for (uint8_t i=0;i<COMP_COUNT;i++){
            components_types type_target=static_cast<components_types>(i);
@@ -301,7 +323,7 @@ void Scene::process_basic_component(components_types comp_type,const Entity_Prop
        }
        case components_types::ANIMATOR_COMP:{
           std::string source_anim=props.get_string("source_animation","");
-          anim_sys.register_Entity(id_entity,source_anim,&sys_textures);
+          anim_sys.register_Entity(id_entity,source_anim);
           break;
        }
        case components_types::SPRITECOMPOSER_COMP:{
@@ -323,7 +345,6 @@ void Scene::process_basic_component(components_types comp_type,const Entity_Prop
              next_sprite.id_sprite=sprite_id;
              next_sprite.draw_mode=draw_mod;
              list_sprites.push_back(next_sprite);
-
           }
           spriteComposerSys.Regiser_Entity(id_entity,list_sprites);
           break;
@@ -406,7 +427,6 @@ void Scene::process_basic_component(components_types comp_type,const Entity_Prop
                  default:break;
               }
            }
-
         }
        default:{
           break;
@@ -462,7 +482,6 @@ void Scene::process_ui_component(components_types comp_type,const Entity_Props& 
                button_evs.wait_timers=max_wait_timers;
                button_evs.count_timers=count_timers;
                button_evs.show_cooldown_time=props.get_bool("UI_Button_Show_Cooldown_Time",false);
-
                for(uint8_t i=0;i<states_count;i++){
                    std::string id_str=to_string(i);
                    colors[i]=Converter::str_to_colorPacked(props.get_string("UI_Button_Color_"+id_str,""));
@@ -940,44 +959,94 @@ void Scene::process_ui_component(components_types comp_type,const Entity_Props& 
 void Scene::process_script_component(components_types comp_type,const Entity_Props& props,uint16_t id_entity){
     switch(comp_type){
        case PLAYER_COMP:{
-          player_sys.regiser_player(id_entity);
+          std::vector<std::string> functions_types={"update","on_trigger","on_collision","on_init","on_activate","on_desactivate","on_trigger_exit","on_collision_exit"};
+          std::vector<Player_Scripts> scripts_ply;
+          for(std::string name_func:functions_types){
+              uint16_t script_id=props.get_uint("Script_player_"+name_func,0xFFFF);
+              uint8_t func_id=props.get_uint("Script_player_"+name_func+"_Function",0xFF);
+              Player_Scripts next_script;
+              next_script.script_id=script_id;
+              next_script.func_id=func_id;
+              scripts_ply.push_back(next_script);
+          }
+          float spdX=props.get_float("Player_SpeedX",0);
+          float spdY=props.get_float("Player_SpeedY",0);
+          bool user_controller=props.get_bool("Player_UserController",true);
+          uint8_t count_continues=props.get_int("Player_Continues",1);
+
+          player_sys.register_player(id_entity,scripts_ply,spdX,spdY,user_controller,count_continues);
+          break;
+       }
+       case ENEMY_COMP:{
+          std::vector<std::string> functions_types={"update","on_trigger","on_collision","on_init","on_activate","on_desactivate","on_trigger_exit","on_collision_exit"};
+          std::vector<Enemy_Scripts> scripts_enemy;
+          for(std::string name_func:functions_types){
+              uint16_t script_id=props.get_uint("Script_Enemy_"+name_func,0xFFFF);
+              uint8_t func_id=props.get_uint("Script_Enemy_"+name_func+"_Function",0xFF);
+              Enemy_Scripts next_script;
+              next_script.script_id=script_id;
+              next_script.func_id=func_id;
+              scripts_enemy.push_back(next_script);
+          }
+
+           enemy_sys.register_Enemy(id_entity,scripts_enemy);
+           break;
+       }
+       case INTERACTUABLE_COMP:{
+          std::vector<std::string> functions_types={"update","on_trigger","on_collision","on_init","on_activate","on_desactivate","on_trigger_exit","on_collision_exit"};
+          std::vector<Interactuable_Scripts> scripts_interactuable;
+          for(std::string name_func:functions_types){
+              uint16_t script_id=props.get_uint("Script_Interactuable_"+name_func,0xFFFF);
+              uint8_t func_id=props.get_uint("Script_Interactuable_"+name_func+"_Function",0xFF);
+              Interactuable_Scripts next_script;
+              next_script.script_id=script_id;
+              next_script.func_id=func_id;
+              scripts_interactuable.push_back(next_script);
+          }
+          interactuable_sys.register_interactuable(id_entity,scripts_interactuable);
           break;
        }
        default:break;
     }
 }
 
-//Request Load a New Scene
-void Scene::load_scene(int8_t index){
-   if(index<0 || index>=list_scenes.size()){
-       return;
-   }
-   next_scene=index;
-}
 
 //Load a Scene by Source
-void Scene::load_sceneSource(){
-   if(next_scene<0){
-      return;
+bool Scene::load_sceneSource(int8_t index){
+
+   std::string next_scene_path=EngineContext::get().get_scene_manager().get_scene_source(index);
+   if(next_scene_path==""){
+      return false;
    }
-   std::string next_scene_path=list_scenes[next_scene];
+
    Scene_Loader loader;
    float w_map;
    float h_map;
-   loader.LoadSceneTiledXML(next_scene_path.c_str(),this,w_map,h_map,ui_entities);
-   next_scene=-1;
+   free_memory();
+
+   bool success=loader.LoadSceneTiledXML(next_scene_path.c_str(),this,w_map,h_map,ui_entities);
+
+   EngineContext::get().get_scene_manager().clear_scene_request(success);
+   if(success==false){
+      return false;
+   }
+
    std::vector<uint16_t> entities_send;
    entities_send.reserve(last_entity);
    for(uint16_t i=0;i<last_entity;i++){
       entities_send.push_back(i);
+      if(HasComponentBit(components_masks[i],PLAYER_COMP)){
+          player_sys.On_Init(i);
+      }
    }
    quatree_sys.Set_World(this,w_map,h_map,entities_send,entities_quatree_dat);
-   audio_sys.play_music(0,true,0);
+   EngineContext::get().get_audio().play_music(0,true,0);
    main_camera.get_entities_Quatree(&quatree_sys);
    float best_dim=(w_map>h_map)?w_map:h_map;
    uint8_t max_depth=quatree_sys.get_max_depth();
    float porcent_distance=0.4;
    threshold_updateQuatree_Entity=porcent_distance*best_dim*Math_G::Pow(0.5,max_depth+1);
+   return true;
 }
 
 //the Transform of a Entity Change
@@ -1012,14 +1081,6 @@ void Scene::transform_change(uint16_t id){
 
       entities_changes_transform=true;
    }
-}
-
-//Return True if is Necessary Load a New Scene
-bool Scene::require_loadScene(){
-   if(next_scene<0){
-       return false;
-   }
-   return true;
 }
 
 //call Collision Event On Script Components
@@ -1092,26 +1153,6 @@ System_TileMap* Scene::get_system_tilemap(){
 //Get the Camera of Scene
 Camera2D* Scene::get_camera(){
   return &main_camera;
-}
-
-//Get Texture Manager System
-textureManager_system* Scene::get_texture_system(){
-   return &sys_textures;
-}
-
-//Get Font System
-Fonts_System* Scene::get_font_sys(){
-   return &fonts_sys;
-}
-
-//Get Audio System
-Audio_System* Scene::get_Audio_sys(){
-   return &audio_sys;
-}
-
-//Get Physic Material System
-Physic_Material_System* Scene::get_physic_material_sys(){
-  return &physic_material_sys;
 }
 
 //get the Number of Entities
@@ -1192,9 +1233,14 @@ Player_System* Scene::get_player_sys(){
    return &player_sys;
 }
 
-//Get the Script System
-Script_System* Scene::get_script_system(){
-    return &script_sys;
+//Get Enemy System
+Enemy_System* Scene::get_enemy_sys(){
+    return &enemy_sys;
+}
+
+//Get Interactuable System
+Interactuable* Scene::get_interactuable_sys(){
+   return &interactuable_sys;
 }
 
 //Get the Entity Tree Data Required for Quatree Updates
@@ -1203,4 +1249,109 @@ Entity_TreeData* Scene:: get_entity_treeData(uint16_t id){
       return NULL;
    }
    return &entities_quatree_dat[id];
+}
+
+//Get Header Data of Entity
+Entity_Header* Scene::get_entity_header(uint16_t id){
+   if(id>=headers_entities.size()){
+       return NULL;
+   }
+   return &headers_entities[id];
+}
+
+//Get Active State of a Entity
+bool Scene::get_activeState_entity(uint16_t id){
+   if(id>=headers_entities.size()){
+      return false;
+   }
+   return headers_entities[id].active_state;
+}
+
+//Set Active State of a Entity
+void Scene::set_active_entity(uint16_t id,bool val){
+   if(id>=headers_entities.size()){
+      return ;
+   }
+   std::bitset<64> mask=components_masks[id];
+   if(HasComponentBit(mask,RIGIDBODY_COMP)){
+      rigidbd_sys.set_activeBody(id,val);
+   }
+   if(headers_entities[id].active_state!=val){
+      if(HasComponentBit(mask,PLAYER_COMP)){
+          player_sys.On_Activate(id,val);
+      }
+
+   }
+   EngineContext::get().get_drawContext().request_redraw(REDRAW_ENTITIES);
+   headers_entities[id].active_state=val;
+}
+
+//Get the Id by the hash of Entity
+uint16_t Scene::get_entityId_by_hash(uint32_t hash_val){
+   for(uint16_t i=0;i<last_entity;i++){
+      Entity_Header header=headers_entities[i];
+      if(header.hash_name==hash_val){
+         return i;
+      }
+   }
+   return 0xFFFF;
+}
+//Verify if the Entity has the Indicated hashName
+bool Scene::entity_has_HashName(uint16_t id,uint32_t hashname){
+   if(id>=last_entity){
+       return false;
+   }
+   return headers_entities[id].hash_name==hashname;
+}
+
+//Verify if the Entity has the Indicated Tag
+bool Scene:: entity_has_HashTag(uint16_t id,uint32_t hashtag){
+   if(id>=last_entity){
+       return false;
+   }
+   return headers_entities[id].hash_tag==hashtag;
+}
+
+//Exposed Support Function of Lua
+int Scene::lua_get_Id_ByHash(lua_State* L){
+   uint32_t hash_val=static_cast<uint32_t>(lua_tointeger(L,1));
+   uint16_t id=EngineContext::get().get_scene().get_entityId_by_hash(hash_val);
+   lua_pushinteger(L,static_cast<lua_Integer>(id));
+   return 1;
+}
+
+int Scene::lua_setActive_Entity(lua_State* L){
+  uint16_t id=static_cast<uint16_t>(lua_tointeger(L,1));
+  bool val=(bool)lua_toboolean(L,2);
+  EngineContext::get().get_scene().set_active_entity(id,val);
+  return 0;
+}
+
+int Scene::lua_GetActive_State_Entity(lua_State* L){
+  uint16_t id=static_cast<uint16_t>(lua_tointeger(L,1));
+  bool val=EngineContext::get().get_scene().get_activeState_entity(id);
+  lua_pushboolean(L,val);
+  return 1;
+}
+
+int Scene::lua_Entity_has_hashName(lua_State* L){
+  uint16_t id=static_cast<uint16_t>(lua_tointeger(L,1));
+  uint32_t hash_val=static_cast<uint32_t>(lua_tointeger(L,2));
+  bool res=EngineContext::get().get_scene().entity_has_HashName(id,hash_val);
+  lua_pushboolean(L,res);
+  return 1;
+}
+int Scene::lua_Entity_has_hashTag(lua_State* L){
+  uint16_t id=static_cast<uint16_t>(lua_tointeger(L,1));
+  uint32_t hash_val=static_cast<uint32_t>(lua_tointeger(L,2));
+  bool res=EngineContext::get().get_scene().entity_has_HashTag(id,hash_val);
+  lua_pushboolean(L,res);
+  return 1;
+}
+int Scene::lua_get_Id_ByString(lua_State* L){
+   const char* name=lua_tostring(L,1);
+   uint32_t hash_val=hashString(name);
+   uint16_t id=EngineContext::get().get_scene().get_entityId_by_hash(hash_val);
+   lua_pushinteger(L,static_cast<lua_Integer>(id));
+   return 1;
 }

@@ -15,6 +15,19 @@ void Camera2D::Init(float pos_x,float pos_y,uint16_t w_view,uint16_t h_view,uint
     offset_targetY=offset_targt_y;
     get_TargetSize=true;
 }
+
+//Reset Data of Camera
+void Camera2D::reset(){
+    x=0;
+    y=0;
+    last_RenderX=0;
+    last_RenderY=0;
+    follow=0xFFFF;
+    get_TargetSize=false;
+    near_entities.clear();
+
+}
+
 //Set Render Position
 void Camera2D::update_renderPos(){
    last_RenderX=x;
@@ -27,12 +40,13 @@ void Camera2D::follow_target(Scene* target_scene){
      return;
   }
   Transform_Data* transf=target_scene->get_transform_sys()->get_transform(follow);
+  textureManager_system texture_sys=EngineContext::get().get_texture_sys();
   if(get_TargetSize){
     get_TargetSize=false;
     Render_data* render=target_scene->get_render_sys()->get_render(follow);
     if(render!=NULL){
        SDL_Rect rect;
-       SDL_Texture *tex=target_scene->get_texture_system()->get_texture_fromSprite(rect,render->sprite_id);
+       SDL_Texture *tex=texture_sys.get_texture_fromSprite(rect,render->sprite_id);
        if(tex!=NULL){
            offset_targetX-=rect.w*0.5;
            offset_targetY-=rect.h*0.5;
@@ -126,4 +140,14 @@ std::vector<uint16_t> Camera2D::get_NearEntities(){
 std::vector<uint16_t> Camera2D::get_viewPort_Size(){
    std::vector<uint16_t> res={width_viewport,height_viewport};
    return res;
+}
+
+//Exposed Function to Lua
+int Camera2D::lua_worldtoSceen(lua_State* L){
+  float x_pos=(float)lua_tonumber(L,1);
+  float y_pos=(float) lua_tonumber(L,2);
+  std::vector<float> pos_screen=EngineContext::get().get_scene().get_camera()->WorlPos_To_ScreenPos(x_pos,y_pos);
+  lua_pushnumber(L,static_cast<lua_Number>(pos_screen[0]));
+  lua_pushnumber(L,static_cast<lua_Number>(pos_screen[1]));
+  return 2;
 }

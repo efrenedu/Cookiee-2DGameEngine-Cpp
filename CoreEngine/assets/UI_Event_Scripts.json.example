@@ -1,0 +1,6 @@
+{
+    "Scripts_Count":0,
+	"Scripts_List":[
+       	{"Src":"file.lua","Alias":"aliasNam","Functions":["functionName1,functionName2"]}
+	]
+}

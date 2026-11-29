@@ -5,6 +5,7 @@
 #include<vector>
 #include<unordered_map>
 #include <SDL.h>
+class lua_State;
 
 //Type of Input Drive
 enum INPUT_DRIVE_TYPES:uint8_t{
@@ -52,10 +53,13 @@ struct Input_System{
        uint8_t get_mouseState(uint8_t button);
        std::vector<uint16_t> get_mousePosition();
        std::vector<int16_t> get_mouseMove();
-
        uint16_t get_ActionKey(uint8_t action_id);
        std::string get_lastKey();
        uint8_t get_input_drive();
+       static int get_Lua_KeyState(lua_State* L);
+       static int get_Lua_MouseState(lua_State* L);
+       static int get_Lua_ActionKey(lua_State *L);
+       static int get_Lua_MousePos(lua_State* L);
    private:
        std::vector<float> keyboard_timers;
        std::vector<float> Gamepads_timers;

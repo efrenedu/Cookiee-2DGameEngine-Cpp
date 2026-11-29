@@ -5,6 +5,7 @@
 #include<unordered_map>
 #include<string>
 class textureManager_system;
+class lua_State;
 
 //Available Conditions for Animation Transitions
 enum CONDITIONS_IDS:uint8_t{
@@ -14,7 +15,8 @@ enum CONDITIONS_IDS:uint8_t{
     CONDITION_ATTACK=3,
     CONDITION_DAMAGED=4,
     CONDITION_DEAD=5,
-    CONDITION_SECOND_ATTACK=6,
+    CONDITION_ATTACK_TYPE=6,
+    CONDITION_ATTACK_COUNT=7,
     COUNT_CONDITIONS
 
 };
@@ -84,7 +86,7 @@ struct Animator_Data{
 //Animator System
 struct Animator_System{
    public:
-       void register_Entity(uint16_t id,std::string source,textureManager_system* texture_sys);
+       void register_Entity(uint16_t id,std::string source);
        void Free_System();
        void Reserve_Memory(uint16_t count_animators,uint16_t count_entities,uint16_t fill_val);
        Animator_Data* get_animator(uint16_t id);
@@ -92,10 +94,13 @@ struct Animator_System{
        void set_Numericparam_value(uint16_t id,uint8_t param_id,float value);
        void set_Boolparam_value(uint16_t id,uint8_t param_id,bool value);
        float get_param_value(uint16_t id,uint8_t param_id);
+       static int lua_setNumeric_param_Value(lua_State* L);
+       static int lua_setBoolean_param_Value(lua_State* L);
+       static int lua_getParam_Value(lua_State* L);
    private:
        bool verify_condition(float value_param,Condition_Animation target_condition);
        void update_animator(uint16_t animator_index,float dt);
-       void read_animationSource(Animator_Data& anim,const char* src,textureManager_system* texture_sys);
+       void read_animationSource(Animator_Data& anim,const char* src);
        std::vector<Animator_Data> list_animators;
        std::vector<uint16_t> EntityToDense;
 };

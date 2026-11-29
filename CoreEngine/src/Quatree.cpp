@@ -1,6 +1,7 @@
 #include "Quatree.h"
 #include "Scene.h"
 #include <math_structs.h>
+#include<EngineContext.h>
 
 //Init the System and Assign max Depth
 void Quatree_System::Init(uint8_t depth){
@@ -51,6 +52,10 @@ void Quatree_System::build_tree(uint8_t actual_depth,uint16_t node_index,Scene*t
    std::vector<uint16_t> inside_entities;
    for(uint16_t index:list_entities){
       if(index>=count_entities){
+          continue;
+      }
+      std::bitset<64> mask=target_scene->get_mask(index);
+      if(HasComponentBit(mask,UI_COMP)){
           continue;
       }
       Transform_Data* transf=transf_sys->get_transform(index);
@@ -247,7 +252,7 @@ std::unordered_map<uint16_t,std::vector<float>> get_Entities_Dimensions(std::vec
    Transform_System* transf_sys=target_scene->get_transform_sys();
    Render_System* render_sys=target_scene->get_render_sys();
    Collider_System* collider_sys=target_scene->get_collider_sys();
-   textureManager_system* tex_sys=target_scene->get_texture_system();
+   textureManager_system tex_sys=EngineContext::get().get_texture_sys();
    float default_width=32;
    float default_heigth=32;
    uint16_t entities_count=target_scene->get_count_entities();
@@ -268,7 +273,7 @@ std::unordered_map<uint16_t,std::vector<float>> get_Entities_Dimensions(std::vec
           Render_data* rend_dat=render_sys->get_render(id);
           if(rend_dat!=NULL){
               SDL_Rect sprite_rect;
-              SDL_Texture* tex=tex_sys->get_texture_fromSprite(sprite_rect,rend_dat->sprite_id);
+              SDL_Texture* tex=tex_sys.get_texture_fromSprite(sprite_rect,rend_dat->sprite_id);
               if(tex!=NULL){
                   w=sprite_rect.w;
                   h=sprite_rect.h;

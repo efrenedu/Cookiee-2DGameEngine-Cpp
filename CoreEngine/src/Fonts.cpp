@@ -176,7 +176,7 @@ void Fonts_System::Init(){
         SDL_Texture* temp_texture=SDL_CreateTexture(render,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_TARGET,max_w,max_h);
         SDL_SetTextureBlendMode(temp_texture,SDL_BLENDMODE_BLEND);
         Dinamic_Text text;
-        text.availbale=true;
+        text.available=true;
         text.tex=temp_texture;
         text.text_rect=rect_text;
         dinamicTexts_Textures.push_back(text);
@@ -190,20 +190,25 @@ void Fonts_System:: reserve_memory(uint8_t num_fonts){
 }
 
 //Free the Font System
-void Fonts_System::free_System(){
+void Fonts_System::free_System(bool total_clear){
   list_fonts.clear();
   for(uint8_t i=0;i<renderedTexts_catalog.size();i++){
       if(renderedTexts_catalog[i].texture_text!=NULL){
          SDL_DestroyTexture(renderedTexts_catalog[i].texture_text);
       }
   }
-  for(Dinamic_Text temp_dinamic:dinamicTexts_Textures){
+  renderedTexts_catalog.clear();
+  if(total_clear){
+    for(Dinamic_Text temp_dinamic:dinamicTexts_Textures){
       if(temp_dinamic.tex!=NULL){
          SDL_DestroyTexture(temp_dinamic.tex);
       }
-   }
-  renderedTexts_catalog.clear();
-  dinamicTexts_Textures.clear();
+    }
+    dinamicTexts_Textures.clear();
+  }
+
+
+
 }
 
 //Add a Font to the System from a Image Source
@@ -319,7 +324,7 @@ std::string wrap_text(std::string text,uint16_t max_width,Bitmap_Font* font){
 //Get the First Available Dinamic Text Texture
 Dinamic_Text* Fonts_System::get_Available_DinamicText(){
    for(uint8_t i=0;i<dinamicTexts_Textures.size();i++){
-      if(dinamicTexts_Textures[i].availbale){
+      if(dinamicTexts_Textures[i].available){
            return &dinamicTexts_Textures[i];
       }
    }

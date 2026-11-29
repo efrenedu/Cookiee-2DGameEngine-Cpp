@@ -278,7 +278,7 @@ void UI_System::OnRadio_Button_Select(uint8_t radio_group_id,uint8_t btn_index){
        payload.sender_type=UI_EVENT_SENDER_RADIOBUTTON;
        payload.value_data=sibling_btn->data.index_radioGroup;
        payload.state_data=false;
-       EngineContext::get().get_uiEvent().trigget_event(sibling_btn->event_data.callfunction,payload);
+       EngineContext::get().get_uiEvent().trigger_event(sibling_btn->event_data.callfunction,payload);
 
    }
 }
@@ -328,7 +328,7 @@ void UI_System:: update_buttons(uint16_t id,UI_header header,Button* btn,Label* 
    if(btn==NULL){
       return;
    }
-   if(header.active_state==UI_ACTIVE_STATE_DISABLED){
+  if(header.active_state==UI_ACTIVE_STATE_DISABLED){
        if(btn->actual_state!=UI_STATE_DISABLED){
          btn->actual_state=UI_STATE_DISABLED;
          EngineContext::get().get_drawContext().request_redraw(REDRAW_ENTITIES);
@@ -400,7 +400,6 @@ void UI_System:: update_buttons(uint16_t id,UI_header header,Button* btn,Label* 
       else if(btn->data_event.count_timers[BUTTON_TIMER_COOLDOWN]!=0.0){
           target_state=UI_STATE_DISABLED;
       }
-
       if(btn->actual_state!=target_state){
           btn->actual_state=target_state;
           if(lbl!=NULL){
@@ -420,7 +419,7 @@ void UI_System:: update_buttons(uint16_t id,UI_header header,Button* btn,Label* 
       }
    }
 
-   if((input_drive & (1U<<INPUT_DRIVE_KEYBOARD))!=0 && btn->data_event.use_keyInput==true){
+   else if((input_drive & (1U<<INPUT_DRIVE_KEYBOARD))!=0 && btn->data_event.use_keyInput==true){
 
        if(btn->data_event.selected==false && btn->data_event.always_selected==false){
          return;
@@ -474,7 +473,7 @@ void UI_System:: update_buttons(uint16_t id,UI_header header,Button* btn,Label* 
       EventPayload payload;
       payload.value_data=btn->data_event.arg_func;
       payload.sender_type=UI_EVENT_SENDER_BUTTON;
-      EngineContext::get().get_uiEvent().trigget_event(btn->data_event.callfunction,payload);
+      EngineContext::get().get_uiEvent().trigger_event(btn->data_event.callfunction,payload);
    }
 
 
@@ -644,7 +643,7 @@ void UI_System:: update_listBoxs(uint16_t id,UI_header header,List_Box* l_box,Sc
       std::string call_function=(trigger_ev)?l_box->data_event.callfunction:l_box->data_event.callHoverFunction;
       payload.sender_type=UI_EVENT_SENDER_LISTBOX;
       payload.value_data=l_box->data.selected_item;
-      EngineContext::get().get_uiEvent().trigget_event(call_function,payload);
+      EngineContext::get().get_uiEvent().trigger_event(call_function,payload);
    }
 }
 
@@ -806,7 +805,7 @@ void UI_System:: update_ComboBoxes(uint16_t id,UI_header header,ComboBox* c_box,
          payload.entity_source=id;
          payload.value_data=c_box->data.selected_item;
          payload.sender_type=UI_EVENT_SENDER_COMBOBOX;
-         EngineContext::get().get_uiEvent().trigget_event(c_box->data_event.callfunction,payload);
+         EngineContext::get().get_uiEvent().trigger_event(c_box->data_event.callfunction,payload);
       }
    }
 }
@@ -895,7 +894,7 @@ void UI_System:: update_sliders(uint16_t id,UI_header header,Slider* slider,int1
       payload.entity_source=id;
       payload.sender_type=UI_EVENT_SENDER_SLIDER;
       payload.value_data=desplz;
-      EngineContext::get().get_uiEvent().trigget_event(slider->event_data.callFunction,payload);
+      EngineContext::get().get_uiEvent().trigger_event(slider->event_data.callFunction,payload);
    }
 }
 void UI_System:: update_ScrollBars(uint16_t id,UI_header header,ScrollBar* scroll,int16_t scroll_x,int16_t scroll_y,float dt){
@@ -1015,7 +1014,7 @@ void UI_System::update_panels(uint16_t id,UI_header* header,Panel* pnl,float dt)
        EventPayload payload;
        payload.value_data=pnl->data_event.arg_function;
        payload.sender_type=UI_EVENT_SENDER_PANEL;
-       EngineContext::get().get_uiEvent().trigget_event(call_func,payload);
+       EngineContext::get().get_uiEvent().trigger_event(call_func,payload);
    }
 
 }
@@ -1137,7 +1136,7 @@ bool UI_System::update_Radiobuttons(uint16_t id,UI_header header,Radio_Button* b
        payload.state_data=(btn->data.state==UI_STATE_INTERACT)?true:false;
        payload.sender_type=UI_EVENT_SENDER_RADIOBUTTON;
        payload.value_data=btn->data.index_radioGroup;
-       EngineContext::get().get_uiEvent().trigget_event(btn->event_data.callfunction,payload);
+       EngineContext::get().get_uiEvent().trigger_event(btn->event_data.callfunction,payload);
 
    }
    return has_selected;
@@ -1284,7 +1283,7 @@ void UI_System::update_checkbuttons(uint16_t id,UI_header header,CheckButton* bt
        payload.state_data=(btn->state==UI_STATE_INTERACT)?true:false;
        payload.sender_type=UI_EVENT_SENDER_CHECKBUTTON;
        payload.value_data=btn->event_data.arg_event;
-       EngineContext::get().get_uiEvent().trigget_event(btn->event_data.callfunction,payload);
+       EngineContext::get().get_uiEvent().trigger_event(btn->event_data.callfunction,payload);
 
    }
 }
@@ -1714,4 +1713,94 @@ Rendered_ValueBars* UI_System::get_saved_valueBar_texture(uint8_t index){
          return NULL;
      }
      return &saved_bars_textures[index];
+}
+
+
+//Exposed Functions to Lua
+int UI_System::lua_setLabel_Text(lua_State* L){
+   std::string str=string(lua_tostring(L,1));
+   uint16_t id_lbl=static_cast<uint16_t>(lua_tointeger(L,2));
+   bool use_textwritter=(bool)lua_toboolean(L,3);
+   float speed=(float)lua_tonumber(L,4);
+   EngineContext::get().get_scene().get_UI_sys()->set_label_text(str,id_lbl,use_textwritter,speed);
+   return 0;
+}
+
+int UI_System::lua_setBar_Value(lua_State* L){
+   uint16_t id_bar=static_cast<uint16_t>(lua_tointeger(L,1));
+   float next_val=(float)lua_tonumber(L,2);
+   next_val=Math_G::Clamp(next_val,0.0,1.0);
+   ValueBar* bar=EngineContext::get().get_scene().get_UI_sys()->get_valueBar(id_bar);
+   if(bar==NULL){
+     return 0;
+   }
+   if(next_val!=bar->state.last_value){
+       EngineContext::get().get_drawContext().request_redraw(REDRAW_ENTITIES);
+       bar->state.last_value=next_val;
+   }
+   bar->state.value_bar=next_val;
+   return 0;
+}
+int UI_System::lua_setIcon_Sprite(lua_State* L){
+   uint16_t id_icon=static_cast<uint16_t>(lua_tointeger(L,1));
+   uint16_t next_sprite=static_cast<uint16_t>(lua_tointeger(L,2));
+   uint8_t icon_state=static_cast<uint8_t>(lua_tointeger(L,3));
+
+   UI_Icon* icon=EngineContext::get().get_scene().get_UI_sys()->get_Icon(id_icon);
+   if(icon==NULL){
+     return 0;
+   }
+   if(icon_state>=icon->sprites_states.size()){
+      return 0;
+   }
+   icon->sprites_states[icon_state]=next_sprite;
+   if(icon_state==icon->actual_state){
+      EngineContext::get().get_drawContext().request_redraw(REDRAW_ENTITIES);
+   }
+   return 0;
+
+}
+int UI_System::lua_changeIcon_State(lua_State* L){
+   uint16_t id_lbl=static_cast<uint16_t>(lua_tointeger(L,1));
+   uint16_t color=static_cast<uint16_t>(lua_tointeger(L,2));
+
+   Label* lbl=EngineContext::get().get_scene().get_UI_sys()->get_label(id_lbl);
+   if(lbl==NULL){
+     return 0;
+   }
+
+   lbl->visual.text_color=color;
+   EngineContext::get().get_drawContext().request_redraw(REDRAW_ENTITIES);
+   return 0;
+}
+
+int UI_System::lua_changeTextColor(lua_State* L){
+  uint16_t id_icon=static_cast<uint16_t>(lua_tointeger(L,1));
+   uint8_t  next_state=static_cast<uint8_t>(lua_tointeger(L,2));
+
+   UI_Icon* icon=EngineContext::get().get_scene().get_UI_sys()->get_Icon(id_icon);
+   if(icon==NULL){
+     return 0;
+   }
+   if(next_state>=icon->sprites_states.size()){
+      return 0;
+   }
+   icon->actual_state=next_state;
+   EngineContext::get().get_drawContext().request_redraw(REDRAW_ENTITIES);
+   return 0;
+}
+
+
+int UI_System::lua_setUI_ActiveState(lua_State* L){
+   uint16_t id=static_cast<uint16_t>(lua_tointeger(L,1));
+   uint8_t next_state=static_cast<uint8_t>(lua_tointeger(L,2));
+   UI_header* header=EngineContext::get().get_scene().get_UI_sys()->get_UIHeader(id);
+   if(header==NULL){
+      return 0;
+   }
+   if(next_state!=header->active_state){
+     EngineContext::get().get_drawContext().request_redraw(REDRAW_ENTITIES);
+   }
+   header->active_state=next_state;
+   return 0;
 }

@@ -243,3 +243,29 @@ uint8_t Input_System::get_input_drive(){
 std::string Input_System::get_lastKey(){
     return "";
 }
+
+//Lua Exposed Functions
+int Input_System:: get_Lua_KeyState(lua_State* L){
+   uint16_t key=static_cast<uint16_t>(lua_tointeger(L,1));
+   uint8_t st=EngineContext::get().get_input().get_keyState(key);
+   lua_pushinteger(L,static_cast<lua_Integer>(st));
+   return 1;
+}
+int Input_System::get_Lua_MouseState(lua_State* L){
+   uint8_t btn=static_cast<uint8_t>(lua_tointeger(L,1));
+   uint8_t st=EngineContext::get().get_input().get_mouseState(btn);
+   lua_pushinteger(L,static_cast<lua_Integer>(st));
+   return 1;
+}
+int Input_System::get_Lua_ActionKey(lua_State *L){
+   uint8_t action=static_cast<uint8_t>(lua_tointeger(L,1));
+   uint8_t st=EngineContext::get().get_input().get_ActionKey(action);
+   lua_pushinteger(L,static_cast<lua_Integer>(st));
+   return 1;
+}
+int Input_System::get_Lua_MousePos(lua_State* L){
+   std::vector<uint16_t> mouse_pos=EngineContext::get().get_input().get_mousePosition();
+   lua_pushinteger(L,(lua_Integer)mouse_pos[0]);
+   lua_pushinteger(L,(lua_Integer)mouse_pos[1]);
+   return 2;
+}

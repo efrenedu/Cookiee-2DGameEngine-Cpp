@@ -5,7 +5,7 @@
 #include<iostream>
 #include<Converter.h>
 #include<math_structs.h>
-#include<Physic_Engine.h>
+#include<EngineContext.h>
 
 //Physic Material System Methods
 
@@ -103,7 +103,84 @@ void Collider_System::register_collider(uint16_t id,uint8_t mat_id,bool trigger,
 
 //get the collider
 Collider_Data* Collider_System::get_collider(uint16_t id){
+   if(id>=EntitytoDense.size()){
+      return NULL;
+   }
+   if(EntitytoDense[id]>=list_colliders.size()){
+      return NULL;
+   }
    return &list_colliders[EntitytoDense[id]];
+}
+
+//Change Material
+void Collider_System::set_material(uint16_t id,uint8_t mat_id){
+   Collider_Data* target=get_collider(id);
+   if(target==NULL){
+      return;
+   }
+   Physic_Material_Data* mat=EngineContext::get().get_physic_mat_sys().get_material(mat_id);
+   if(mat==NULL){
+      return;
+   }
+   target->material_id=mat_id;
+}
+
+//Get Extents of Collider
+std::vector<float> Collider_System::get_collider_extents(uint16_t id){
+   std::vector<float> res={0,0};
+   Collider_Data* col=get_collider(id);
+   if(col==NULL){
+      return res;
+   }
+   if(col->collider_type==FIGURE_CIRCLE){
+      res[0]=col->shape.circle.radius;
+      res[1]=col->shape.circle.radius;
+   }
+   else{
+      res[0]=col->shape.box.width*0.5;
+      res[1]=col->shape.box.height*0.5;
+   }
+   return res;
+}
+
+void Collider_System::change_collider_Mask(uint16_t id,uint8_t target_fixture,uint16_t next_mask){
+   Collider_Data* col=get_collider(id);
+   if(col==NULL){
+       return;
+   }
+   if(target_fixture==0){
+      col->collider_mask=next_mask;
+      return;
+   }
+   uint8_t fixture_index=target_fixture-1;
+   if(fixture_index>=col->Additional_fixtures.size()){
+       return;
+   }
+   col->Additional_fixtures[fixture_index].mask_fixture=next_mask;
+}
+
+//Exposed Functions to Lua
+int Collider_System::lua_setMaterial(lua_State* L){
+   uint16_t id=static_cast<uint16_t>(lua_tointeger(L,1));
+   uint8_t id_mat=static_cast<uint8_t>(lua_tointeger(L,2));
+   EngineContext::get().get_scene().get_collider_sys()->set_material(id,id_mat);
+   return 0;
+}
+int Collider_System::lua_getColliderExtents(lua_State* L){
+   uint16_t id=static_cast<uint16_t>(lua_tointeger(L,1));
+   std::vector<float> extents=EngineContext::get().get_scene().get_collider_sys()->get_collider_extents(id);
+   lua_pushnumber(L,static_cast<lua_Number>(extents[0]));
+   lua_pushnumber(L,static_cast<lua_Number>(extents[1]));
+   return 2;
+}
+
+int Collider_System::lua_change_collider_Mask(lua_State* L){
+   uint16_t id=static_cast<uint16_t>(lua_tointeger(L,1));
+   uint8_t id_fixture=static_cast<uint8_t>(lua_tointeger(L,2));
+   uint16_t next_mask=static_cast<uint16_t>(lua_tointeger(L,3));
+   EngineContext::get().get_scene().get_collider_sys()->change_collider_Mask(id,id_fixture,next_mask);
+   return 0;
+
 }
 
 //Joint System Methods
@@ -526,199 +603,105 @@ void RigidBody_System::set_activeBody(uint16_t id,bool new_state){
 
 //get the RigidBody
 RigidBody_Data* RigidBody_System::get_body(uint16_t id){
+   if(id>=EntitytoDense.size()){
+      return NULL;
+   }
+   if(EntitytoDense[id]>=list_bodies.size()){
+      return NULL;
+   }
    return &list_bodies[EntitytoDense[id]];
 }
 
-/*
-Joint_Component::Joint_Component(){
-   child="";
-   parent="";
-   type_joint=-1;
-   anchorOffset_Child=Vector2(0,0);
-   anchorOffset_Parent=Vector2(0,0);
-   joint_collide=false;
-   ratio_val=0.0f;
-   axis=Vector2(0,0);
-   stiffness=0.0f;
-   damping=0.0f;
-   min_limit=0.0f;
-   max_limit=0.0f;
-   angle_ref=0.0f;
-   speed=0.0f;
-   max_speed=0.0f;
-   use_limits=false;
-   groundOffset_Child=Vector2(0,0);
-   groundOffset_Parent=Vector2(0,0);
-   update_data=false;
-}
-//Build the Joint
-Joint_Component::Joint_Component(string chld,string parnt,int typ,Vector2 anchor_Chld,Vector2 anchor_Parnt,bool collide){
-   child=chld;
-   parent=parnt;
-   type_joint=typ;
-   anchorOffset_Child=anchor_Chld;
-   anchorOffset_Parent=anchor_Parnt;
-   joint_collide=collide;
-   ratio_val=0.0f;
-   axis=Vector2(0,0);
-   stiffness=0.0f;
-   damping=0.0f;
-   min_limit=0.0f;
-   max_limit=0.0f;
-   angle_ref=0.0f;
-   speed=0.0f;
-   max_speed=0.0f;
-   use_limits=false;
-   groundOffset_Child=Vector2(0,0);
-   groundOffset_Parent=Vector2(0,0);
-   update_data=false;
-}
-
-//Getter Methods
-Vector2 Joint_Component::get_anchorOffset_Child(){
-    return anchorOffset_Child;
-}
-Vector2 Joint_Component::get_anchorOffset_Parent(){
-    return anchorOffset_Parent;
-}
-
-int Joint_Component::get_type(){
-   return type_joint;
-}
-string Joint_Component::get_child(){
-   return child;
-}
-string Joint_Component::get_parent(){
-  return parent;
-}
-bool Joint_Component::get_collide(){
-   return joint_collide;
-}
-
-//set the data for Distance Joint
-void Joint_Component::set_DistanceJoint_data(float min_distance,float max_distance,float dampng,float stiffnss){
-
-   min_limit=min_distance;
-   max_limit=max_distance;
-   damping=dampng;
-   stiffness=stiffnss;
-   use_limits=true;
-}
-//set the data for Revolute Joint
-void Joint_Component::set_RevolutionJoint_data(float min_angle,float max_angle,float angle_reference,float max_spd,float spd,bool apply_limit){
-     angle_ref=angle_reference;
-     min_limit=min_angle;
-     max_limit=max_angle;
-     use_limits=apply_limit;
-     speed=spd;
-     max_speed=max_spd;
-
-}
-//set the data for Pulley Joint
-void Joint_Component::set_PulleyJoint_data(Vector2 chld_groundOffset,Vector2 parntGround_offset,float distance_child,float distance_parent,float ratio_v){
-   groundOffset_Child=chld_groundOffset;
-   groundOffset_Parent=parntGround_offset;
-   ratio_val=ratio_v;
-   min_limit=distance_child;
-   max_limit=distance_parent;
-   use_limits=true;
-}
-//set the data for Prismatic Joint
-void Joint_Component::set_PrismaticJoint_data(Vector2 axs,float min_translation,float max_translation,float spd,float max_spd,bool apply_limit,float angl){
-    axis=axs;
-    speed=spd;
-    max_speed=max_spd;
-    use_limits=apply_limit;
-    min_limit=min_translation;
-    max_limit=max_translation;
-    angle_ref=angl;
-}
-//set the data for Weld Joint
-void Joint_Component::set_WeldJoint_data(float angle_reference,float dampng,float stiffnss){
-    angle_ref=angle_reference;
-    stiffness=stiffnss;
-    damping=dampng;
-    use_limits=false;
-}
-
-//setters Methods
-void Joint_Component::change_maxLimit(float val){
-    max_limit=val;
-    if(max_limit==min_limit){
-        max_limit+=1;
+//change gravity of body
+void RigidBody_System::set_gravityBody_scale(uint16_t id,float val){
+    RigidBody_Data* bd=get_body(id);
+    if(bd==NULL){
+          return;
     }
-    else if(max_limit<min_limit){
-        max_limit=min_limit;
-        min_limit=val;
-    }
-    update_data=true;
+    bd->gravity_scale=val;
 }
-void Joint_Component::change_minLimit(float val){
-   min_limit=val;
-   if(min_limit==max_limit){
-      max_limit+=1;
+
+//Change Body Type
+void RigidBody_System::set_bodyType(uint16_t id,uint8_t type){
+   RigidBody_Data* rb=get_body(id);
+   if(rb==NULL){
+      return;
    }
-   else if(min_limit>max_limit){
-      min_limit=max_limit;
-      max_limit=val;
-   }
-   update_data=true;
-
-}
-void Joint_Component::change_damping(float val){
-   damping=val;
-   update_data=true;
-}
-void Joint_Component::change_stiffness(float val){
-   stiffness=val;
-   update_data=true;
+   rb->bd_type=type;
 }
 
-//clear request for update in box2d
-void Joint_Component::clear_requests(){
-   update_data=false;
-}
-//return True if is Neccesary update the data in box2d
-bool Joint_Component::require_update(){
-   return update_data;
-}
-
-//getter Methods
-float Joint_Component::get_damping(){
-   return damping;
-}
-float Joint_Component::get_stiffness(){
-   return stiffness;
-}
-float Joint_Component::get_maxLimit(){
-   return max_limit;
-}
-float Joint_Component::get_minLimit(){
-   return min_limit;
-}
-float Joint_Component::get_ratio(){
-   return ratio_val;
-}
-Vector2 Joint_Component::get_axis(){
-   return axis;
-}
-float Joint_Component::get_speed(){
-   return speed;
-}
-float Joint_Component::get_maxSpeed(){
-    return max_speed;
-}
-float Joint_Component::get_Angle(){
-   return angle_ref;
-}
-Vector2 Joint_Component::get_groundOffset_Child(){
-    return groundOffset_Child;
-}
-Vector2 Joint_Component::get_groundOffset_Parent(){
-    return groundOffset_Parent;
-}
-bool Joint_Component::apply_limits(){
-    return use_limits;
+//Exposed Functions to Lua
+int RigidBody_System::lua_addForce(lua_State*L){
+   uint16_t id=static_cast<uint16_t>(lua_tointeger(L,1));
+   float force_x=(float) lua_tonumber(L,2);
+   float force_y=(float) lua_tonumber(L,3);
+   EngineContext::get().get_scene().get_rigidbody_sys()->add_force(id,force_x,force_y);
+   return 0;
 }
 
-*/
+int RigidBody_System::lua_setVelocity(lua_State* L){
+   uint16_t id=static_cast<uint16_t>(lua_tointeger(L,1));
+   float vel_x=(float) lua_tonumber(L,2);
+   float vel_y=(float) lua_tonumber(L,3);
+   EngineContext::get().get_scene().get_rigidbody_sys()->set_velocity(id,vel_x,vel_y);
+   return 0;
+}
+
+int RigidBody_System::lua_setTransform(lua_State* L){
+   uint16_t id=static_cast<uint16_t>(lua_tointeger(L,1));
+   float pos_x=(float) lua_tonumber(L,2);
+   float pos_y=(float) lua_tonumber(L,3);
+   float angle=(float) lua_tonumber(L,4);
+   bool change_angle=(bool) lua_toboolean(L,5);
+   EngineContext::get().get_scene().get_rigidbody_sys()->set_transform(id,pos_x,pos_y,angle,change_angle);
+   return 0;
+}
+
+int RigidBody_System::lua_setAngular_Velocity(lua_State* L){
+   uint16_t id=static_cast<uint16_t>(lua_tointeger(L,1));
+   float angular_vel=(float) lua_tonumber(L,2);
+   EngineContext::get().get_scene().get_rigidbody_sys()->set_AngularVelocity(id,angular_vel);
+   return 0;
+}
+
+int RigidBody_System::lua_addAngular_Force(lua_State* L){
+   uint16_t id=static_cast<uint16_t>(lua_tointeger(L,1));
+   float angular_force=(float) lua_tonumber(L,2);
+   EngineContext::get().get_scene().get_rigidbody_sys()->add_AngularForce(id,angular_force);
+   return 0;
+}
+
+int RigidBody_System::lua_setBody_Active(lua_State* L){
+   uint16_t id=static_cast<uint16_t>(lua_tointeger(L,1));
+   bool next_state=(float) lua_toboolean(L,2);
+   EngineContext::get().get_scene().get_rigidbody_sys()->set_activeBody(id,next_state);
+   return 0;
+
+}
+
+int RigidBody_System::lua_setGravity_Scale(lua_State* L){
+   uint16_t id=static_cast<uint16_t>(lua_tointeger(L,1));
+   float grav_val=(float) lua_tonumber(L,2);
+   EngineContext::get().get_scene().get_rigidbody_sys()->set_gravityBody_scale(id,grav_val);
+   return 0;
+}
+
+int RigidBody_System::lua_setBody_Type(lua_State* L){
+   uint16_t id=static_cast<uint16_t>(lua_tointeger(L,1));
+   uint8_t bd_type=static_cast<uint8_t>(lua_tointeger(L,2));
+   EngineContext::get().get_scene().get_rigidbody_sys()->set_bodyType(id,bd_type);
+   return 0;
+}
+
+int RigidBody_System::lua_get_lastForce(lua_State* L){
+  uint16_t id=static_cast<uint16_t>(lua_tointeger(L,1));
+  RigidBody_Data* bd=EngineContext::get().get_scene().get_rigidbody_sys()->get_body(id);
+  if(bd==NULL){
+      lua_pushnumber(L,static_cast<lua_Number>(0));
+      lua_pushnumber(L,static_cast<lua_Number>(0));
+      return 2;
+  }
+  lua_pushnumber(L,static_cast<lua_Number>(bd->Last_ForceX));
+  lua_pushnumber(L,static_cast<lua_Number>(bd->Last_ForceY));
+  return 2;
+}

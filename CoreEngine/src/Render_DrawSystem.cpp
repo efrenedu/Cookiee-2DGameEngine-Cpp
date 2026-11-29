@@ -99,9 +99,16 @@ void Render_DrawSystem::Free_System(){
 
 }
 
+//Reset the Data of System
+void Render_DrawSystem::reset_system(){
+   redraw=REDRAW_NONE;
+   user_UI_requests.clear();
+   render_queue.clear();
+}
+
 //Request Redraw the Scene
 void Render_DrawSystem::request_redraw(uint8_t redraw_type){
-   if(redraw==REDRAW_ALL){
+   if(redraw==REDRAW_ALL || (redraw!=REDRAW_NONE && redraw_type==REDRAW_NONE)==true ){
       return;
    }
    redraw=redraw_type;
@@ -109,13 +116,16 @@ void Render_DrawSystem::request_redraw(uint8_t redraw_type){
 
 //Update the Draw Request from User ,remove the First obsolete request Found
 void Render_DrawSystem::update_requests(float dt){
+   if(dt>1.0){
+      return;
+   }
    bool has_remove=false;
    for(uint8_t i=0;i<user_UI_requests.size();i++){
        float time_passed=user_UI_requests[i].count_time;
        time_passed+=dt;
        if(time_passed>=user_UI_requests[i].time_draw && has_remove==false){
           if(user_UI_requests[i].dinamic_text_ptr!=NULL){
-            user_UI_requests[i].dinamic_text_ptr->availbale=true;
+            user_UI_requests[i].dinamic_text_ptr->available=true;
           }
           user_UI_requests[i]=user_UI_requests.back();
           user_UI_requests.pop_back();
@@ -138,18 +148,17 @@ void Render_DrawSystem::update_requests(float dt){
 }
 
 //Draw the Scene
-void  Render_DrawSystem::draw_scene(Scene* target_scene){
+void  Render_DrawSystem::draw_scene(){
     if(redraw==REDRAW_NONE){
         return;
     }
-    System_TileMap* tilemap=target_scene->get_system_tilemap();
-    Camera2D* main_cam=target_scene->get_camera();
-    textureManager_system* texture_sys=target_scene->get_texture_system();
+    System_TileMap* tilemap=EngineContext::get().get_scene().get_system_tilemap();
+    Camera2D* main_cam=EngineContext::get().get_scene().get_camera();
     SDL_RenderSetClipRect(main_render,NULL);
-    draw_tilemap(texture_sys,tilemap,main_cam);
-    draw_entities(texture_sys,target_scene->get_count_entities(),target_scene,main_cam);
-    draw_Particles(texture_sys,main_cam);
-    draw_UI(texture_sys,target_scene);
+    draw_tilemap(tilemap,main_cam);
+    draw_entities(EngineContext::get().get_scene().get_count_entities(),main_cam);
+    draw_Particles(main_cam);
+    draw_UI();
     SDL_RenderPresent(main_render);
     redraw=REDRAW_NONE;
     render_queue.clear();
@@ -157,17 +166,24 @@ void  Render_DrawSystem::draw_scene(Scene* target_scene){
 }
 
 //Draw Active Entities
-void  Render_DrawSystem::draw_entities(textureManager_system* texture_sys,uint16_t num_enities,Scene* target_scene,Camera2D* cam,bool draw_colliders_borders){
+void  Render_DrawSystem::draw_entities(uint16_t num_enities,Camera2D* cam,bool draw_colliders_borders){
     float left_cam=cam->getLeft();
     float right_cam=cam->getRight();
     float top_cam=cam->getTop();
     float bottom_cam=cam->getBottom();
-    Transform_System* transf_sys=target_scene->get_transform_sys();
-    Render_System* render_sys=target_scene->get_render_sys();
-    RigidBody_System* body_sys=target_scene->get_rigidbody_sys();
+    Transform_System* transf_sys=EngineContext::get().get_scene().get_transform_sys();
+    Render_System* render_sys=EngineContext::get().get_scene().get_render_sys();
+    RigidBody_System* body_sys=EngineContext::get().get_scene().get_rigidbody_sys();
     float alpha=0.4;
     std:vector<uint16_t> cam_near=cam->get_NearEntities();
     for(uint16_t index:cam_near){
+          Entity_Header* header=EngineContext::get().get_scene().get_entity_header(index);
+          if(header==NULL){
+              continue;
+          }
+          if(header->active_state==false){
+              continue;
+          }
           Transform_Data* data_transform=transf_sys->get_transform(index);
           float x=data_transform->x;
           float y=data_transform->y*-1;
@@ -183,7 +199,7 @@ void  Render_DrawSystem::draw_entities(textureManager_system* texture_sys,uint16
           SDL_Rect rect_obj;
           uint16_t color=0;
 
-          std::bitset<64> mask_entity=target_scene->get_mask(index);
+          std::bitset<64> mask_entity=EngineContext::get().get_scene().get_mask(index);
           bool is_collider=false;
           bool is_rendered=false;
           bool is_composer=false;
@@ -207,7 +223,7 @@ void  Render_DrawSystem::draw_entities(textureManager_system* texture_sys,uint16
              SDL_Rect collider_rect;
              collider_rect.x=screen_x;
              collider_rect.y=screen_y;
-             Collider_System* collider_sys=target_scene->get_collider_sys();
+             Collider_System* collider_sys=EngineContext::get().get_scene().get_collider_sys();
              Collider_Data* collider=collider_sys->get_collider(index);
              SDL_SetRenderDrawColor(main_render,255,0,0,255);
              if(collider->collider_type==FIGURE_TYPE::FIGURE_CIRCLE){
@@ -253,12 +269,13 @@ void  Render_DrawSystem::draw_entities(textureManager_system* texture_sys,uint16
           if(is_rendered==false){
             continue;
           }
+          textureManager_system texture_sys=EngineContext::get().get_texture_sys();
           Render_data* render_dat=render_sys->get_render(index);
           if(render_dat->visible==false){
              continue;
           }
           SDL_Rect rect_sprite;
-          SDL_Texture* tex=texture_sys->get_texture_fromSprite(rect_sprite,render_dat->sprite_id);
+          SDL_Texture* tex=texture_sys.get_texture_fromSprite(rect_sprite,render_dat->sprite_id);
           rect_obj.x=screen_x;
           rect_obj.y=screen_y;
           if(tex!=NULL){
@@ -285,7 +302,7 @@ void  Render_DrawSystem::draw_entities(textureManager_system* texture_sys,uint16
                render_y=Math_G::lerp_Value(old_y,screen_y,alpha);
                render_x=Math_G::lerp_Value(old_x,screen_x,alpha);
             }
-            draw_spriteComposer(target_scene,texture_sys,index,render_dat->z_index,render_x,render_y,angle,data_transform->initialAngle,flipped);
+            draw_spriteComposer(index,render_dat->z_index,render_x,render_y,angle,data_transform->initialAngle,flipped);
             continue;
           }
           if(HasComponentBit(mask_entity,RIGIDBODY_COMP)){
@@ -362,7 +379,7 @@ void  Render_DrawSystem::draw_entities(textureManager_system* texture_sys,uint16
 }
 
 //Draw Particles
-void Render_DrawSystem::draw_Particles(textureManager_system* texture_sys,Camera2D* cam){
+void Render_DrawSystem::draw_Particles(Camera2D* cam){
     for (const RenderCommand& cmd:render_queue){
 
         SDL_Texture* tex=cmd.tex_id;
@@ -402,12 +419,15 @@ void Render_DrawSystem::draw_Particles(textureManager_system* texture_sys,Camera
 }
 
 //Draw UI
-void Render_DrawSystem::draw_UI(textureManager_system* texture_sys,Scene* target_scene){
-    Transform_System* transf_sys=target_scene->get_transform_sys();
-    Render_System* render_sys=target_scene->get_render_sys();
-    UI_System* ui_sys=target_scene->get_UI_sys();
-    Fonts_System* font_sys=target_scene->get_font_sys();
-    Camera2D* cam=target_scene->get_camera();
+void Render_DrawSystem::draw_UI(){
+
+    textureManager_system texture_sys=EngineContext::get().get_texture_sys();
+    Fonts_System font_sys=EngineContext::get().get_font_sys();
+
+    Transform_System* transf_sys=EngineContext::get().get_scene().get_transform_sys();
+    Render_System* render_sys=EngineContext::get().get_scene().get_render_sys();
+    UI_System* ui_sys=EngineContext::get().get_scene().get_UI_sys();
+    Camera2D* cam=EngineContext::get().get_scene().get_camera();
     std::vector<uint16_t> view_size=cam->get_viewPort_Size();
     uint16_t w_view=view_size[0];
     uint16_t h_view=view_size[1];
@@ -416,8 +436,8 @@ void Render_DrawSystem::draw_UI(textureManager_system* texture_sys,Scene* target
     }
     uint16_t last_panel_container=0xFFFF;
 
-    for(uint16_t i=0;i<target_scene->get_count_entities();i++){
-          std::bitset<64> mask_entity=target_scene->get_mask(i);
+    for(uint16_t i=0;i<EngineContext::get().get_scene().get_count_entities();i++){
+          std::bitset<64> mask_entity=EngineContext::get().get_scene().get_mask(i);
           if(HasComponentBit(mask_entity,UI_COMP)==false){
              continue;
           }
@@ -429,7 +449,7 @@ void Render_DrawSystem::draw_UI(textureManager_system* texture_sys,Scene* target
           Panel* parent_panel_data=NULL;
           int16_t parent_scroll_X=0;
           int16_t parent_scroll_Y=0;
-          if(parent_panel<target_scene->get_count_entities()){
+          if(parent_panel<EngineContext::get().get_scene().get_count_entities()){
              parent_panel_data=ui_sys->get_panel(parent_panel);
              if(parent_panel_data!=NULL){
                  parent_scroll_X=parent_panel_data->offset_scrollX;
@@ -501,7 +521,7 @@ void Render_DrawSystem::draw_UI(textureManager_system* texture_sys,Scene* target
                  continue;
              }
              z_index=render_dat->z_index;
-             tex=texture_sys->get_texture_fromSprite(rect_sprite,render_dat->sprite_id);
+             tex=texture_sys.get_texture_fromSprite(rect_sprite,render_dat->sprite_id);
           }
 
           if(tex!=NULL){
@@ -530,7 +550,7 @@ void Render_DrawSystem::draw_UI(textureManager_system* texture_sys,Scene* target
                    if(tex!=NULL){
                       if(is_composer){
                           SDL_Rect rect_composer;
-                          draw_UiSpriteComposer(target_scene,texture_sys,i,z_index,screen_x,screen_y,rect_composer);
+                          draw_UiSpriteComposer(i,z_index,screen_x,screen_y,rect_composer);
                           ignore_ui=true;
                           break;
                       }
@@ -552,7 +572,7 @@ void Render_DrawSystem::draw_UI(textureManager_system* texture_sys,Scene* target
                    can_draw_scrollbars=true;
                    if(tex!=NULL && is_composer){
                         SDL_Rect rect_composer;
-                        draw_UiSpriteComposer(target_scene,texture_sys,i,z_index,screen_x,screen_y,rect_composer);
+                        draw_UiSpriteComposer(i,z_index,screen_x,screen_y,rect_composer);
                         rect_container_scroll=rect_composer;
                         ignore_ui=true;
                         break;
@@ -609,7 +629,7 @@ void Render_DrawSystem::draw_UI(textureManager_system* texture_sys,Scene* target
                   }
                   else{
                      draw_bg=false;
-                     draw_Valuebar_Sprites(bg_rect,rect,texture_sys,z_index,bar,ui_sys);
+                     draw_Valuebar_Sprites(bg_rect,rect,z_index,bar,ui_sys);
                   }
                }
                break;
@@ -633,7 +653,7 @@ void Render_DrawSystem::draw_UI(textureManager_system* texture_sys,Scene* target
                   use_color=true;
                   draw_bg=true;
                   draw_fg=true;
-                  fg_tex=texture_sys->get_texture_fromSprite(fg_sprite_rect,slider->visual.slider_sprite[slider->visual.actual_state]);
+                  fg_tex=texture_sys.get_texture_fromSprite(fg_sprite_rect,slider->visual.slider_sprite[slider->visual.actual_state]);
                   float min_size=std::min(bg_rect.w,bg_rect.h);
                   fg_rect.w=min_size;
                   fg_rect.h=min_size;
@@ -723,7 +743,7 @@ void Render_DrawSystem::draw_UI(textureManager_system* texture_sys,Scene* target
              case UI_ICON:{
                 if(tex!=NULL && is_composer){
                     SDL_Rect ref_rect;
-                    draw_UiSpriteComposer(target_scene,texture_sys,i,z_index,screen_x,screen_y,ref_rect);
+                    draw_UiSpriteComposer(i,z_index,screen_x,screen_y,ref_rect);
                     ignore_ui=true;
                 }
                 if(tex==NULL){
@@ -770,10 +790,10 @@ void Render_DrawSystem::draw_UI(textureManager_system* texture_sys,Scene* target
                         rect_container_scroll.h-=box->layout.max_height;
                         SDL_Rect text_rect={bg_rect.x,bg_rect.y+box->layout.min_height,box->layout.width_box,box->layout.min_height};
                         text_rect.y-=(box->layout.offset_items*text_rect.h);
-                        Bitmap_Font* font_target=font_sys->get_font(box->visual.font_id);
+                        Bitmap_Font* font_target=font_sys.get_font(box->visual.font_id);
                         uint16_t start_index=box->layout.offset_items;
                         uint16_t end_index=start_index+box->layout.max_showItems;
-                        draw_textList(start_index,end_index,font_sys,font_target,text_rect,box->data.items,box->data.items_states,box->visual.color_style.items_colors,box->visual.saved_texts,z_index+1,0,0,UI_ORIENTATION_VERTICAL,disabled_widget);
+                        draw_textList(start_index,end_index,font_target,text_rect,box->data.items,box->data.items_states,box->visual.color_style.items_colors,box->visual.saved_texts,z_index+1,0,0,UI_ORIENTATION_VERTICAL,disabled_widget);
 
                     }
 
@@ -788,11 +808,11 @@ void Render_DrawSystem::draw_UI(textureManager_system* texture_sys,Scene* target
                     if(header->active_state==UI_ACTIVE_STATE_DISABLED){
                          bg_color=box->visual.color_style.bg_colors[1];
                          fg_color=box->visual.color_style.button_colors[1];
-                         fg_tex=texture_sys->get_texture_fromSprite(fg_sprite_rect,box->visual.sprite_btn[1]);
+                         fg_tex=texture_sys.get_texture_fromSprite(fg_sprite_rect,box->visual.sprite_btn[1]);
                          color=0;
                     }
                     else{
-                        fg_tex=texture_sys->get_texture_fromSprite(fg_sprite_rect,box->visual.sprite_btn[0]);
+                        fg_tex=texture_sys.get_texture_fromSprite(fg_sprite_rect,box->visual.sprite_btn[0]);
                     }
 
                 }
@@ -806,7 +826,7 @@ void Render_DrawSystem::draw_UI(textureManager_system* texture_sys,Scene* target
                      rect.w=header->half_width*2;
                      can_draw_scrollbars=true;
                      if(is_composer){
-                        draw_UiSpriteComposer(target_scene,texture_sys,i,z_index,header->centerX,header->centerY,rect_container_scroll);
+                        draw_UiSpriteComposer(i,z_index,header->centerX,header->centerY,rect_container_scroll);
                      }
                      else{
                          bg_rect.x=rect.x;
@@ -831,7 +851,7 @@ void Render_DrawSystem::draw_UI(textureManager_system* texture_sys,Scene* target
                      uint16_t first_index,last_index;
                      first_index=list_bx->layout.offset;
                      last_index=first_index+list_bx->layout.max_item_show;
-                     Bitmap_Font* font_target=font_sys->get_font(list_bx->visual.font_id);
+                     Bitmap_Font* font_target=font_sys.get_font(list_bx->visual.font_id);
                      if(list_bx->layout.direction_items==UI_ORIENTATION_VERTICAL){
                         rect_text.y-=((list_bx->layout.offset*rect_text.h)+(list_bx->layout.offset*list_bx->layout.Separation_ItemsY));
                      }
@@ -839,7 +859,7 @@ void Render_DrawSystem::draw_UI(textureManager_system* texture_sys,Scene* target
                         rect_text.x-=((list_bx->layout.offset*rect_text.w)+(list_bx->layout.offset*list_bx->layout.Separation_ItemsX));
                      }
                      bool disabled_text=(header->active_state==UI_ACTIVE_STATE_DISABLED)?true:false;
-                     draw_textList(first_index,last_index,font_sys,font_target,rect_text,list_bx->data.items,list_bx->data.items_states,list_bx->visual.items_colors,list_bx->visual.saved_Itemstext_textures,z_index+1,list_bx->layout.Separation_ItemsX,list_bx->layout.Separation_ItemsY,list_bx->layout.direction_items,disabled_text);
+                     draw_textList(first_index,last_index,font_target,rect_text,list_bx->data.items,list_bx->data.items_states,list_bx->visual.items_colors,list_bx->visual.saved_Itemstext_textures,z_index+1,list_bx->layout.Separation_ItemsX,list_bx->layout.Separation_ItemsY,list_bx->layout.direction_items,disabled_text);
 
                      if(target_item!=-1){
 
@@ -857,7 +877,7 @@ void Render_DrawSystem::draw_UI(textureManager_system* texture_sys,Scene* target
                         if(target_item>=list_bx->layout.max_item_show){
                               color=0;
                         }
-                        fg_tex=texture_sys->get_texture_fromSprite(fg_sprite_rect,list_bx->visual.icon_sprite);
+                        fg_tex=texture_sys.get_texture_fromSprite(fg_sprite_rect,list_bx->visual.icon_sprite);
                         if(fg_tex!=NULL){
                             draw_fg=true;
                             fg_rect.x=rect.x-fg_sprite_rect.w;
@@ -955,7 +975,7 @@ void Render_DrawSystem::draw_UI(textureManager_system* texture_sys,Scene* target
           }
           //Draw Scrollbar of Components
           if(can_draw_scrollbars==true &&scroll!=NULL ){
-              draw_scrollBar(scroll,texture_sys,rect_container_scroll,z_index);
+              draw_scrollBar(scroll,rect_container_scroll,z_index);
 
           }
           //draw Text Only if has Texture
@@ -968,11 +988,11 @@ void Render_DrawSystem::draw_UI(textureManager_system* texture_sys,Scene* target
              rect_lbl.y=screen_y+lbl->layout.offsety;
              rect_lbl.w=0;
              rect_lbl.h=0;
-             Bitmap_Font* font=font_sys->get_font(lbl->visual.font_index);
+             Bitmap_Font* font=font_sys.get_font(lbl->visual.font_index);
              if(font==NULL){
                  continue;
              }
-             SDL_Texture* text_texture= draw_text(font_sys,lbl,rect_font,font);
+             SDL_Texture* text_texture= draw_text(lbl,rect_font,font);
              if(text_texture==NULL){
                  continue;
              }
@@ -1048,14 +1068,15 @@ void Render_DrawSystem::draw_UI(textureManager_system* texture_sys,Scene* target
 
 
 //Draw a Text
-SDL_Texture* Render_DrawSystem::draw_text(Fonts_System* font_sys,Label*lbl,SDL_Rect& rect,Bitmap_Font* target_font){
-   if(font_sys==NULL || lbl==NULL || target_font==NULL ){
+SDL_Texture* Render_DrawSystem::draw_text(Label*lbl,SDL_Rect& rect,Bitmap_Font* target_font){
+   if( lbl==NULL || target_font==NULL ){
       return NULL;
    }
    if(lbl->layout.label_boxHeight<=0 || lbl->layout.label_boxWidth<=0){
       return NULL;
    }
-    Rendered_Text* last_text=font_sys->get_Rendered_Text(lbl->visual.texture_label);
+
+    Rendered_Text* last_text=EngineContext::get().get_font_sys().get_Rendered_Text(lbl->visual.texture_label);
     rect.x=0;
     rect.y=0;
     rect.w=0;
@@ -1147,7 +1168,7 @@ SDL_Texture* Render_DrawSystem::draw_text(Fonts_System* font_sys,Label*lbl,SDL_R
          last_y+=line_h;
     }
     if(new_texture){
-       lbl->visual.texture_label=font_sys->save_text(new_text_texture,width_box,height_box);
+       lbl->visual.texture_label=EngineContext::get().get_font_sys().save_text(new_text_texture,width_box,height_box);
     }
     rect.w=width_box;
     rect.h=height_box;
@@ -1156,9 +1177,9 @@ SDL_Texture* Render_DrawSystem::draw_text(Fonts_System* font_sys,Label*lbl,SDL_R
 
 }
 //Draw the Text for ListBox or Combobox
-void Render_DrawSystem::draw_textList(uint16_t first_index,uint16_t last_index,Fonts_System* font_sys,Bitmap_Font* font,SDL_Rect rect_text_first_item,std::vector<std::string> items,std::vector<uint8_t> items_states,std::vector<uint16_t>items_colors,std::vector<uint8_t>& items_textures,int8_t z_index,uint16_t separationX,uint16_t separationY,uint8_t orientation,bool disabled_text){
+void Render_DrawSystem::draw_textList(uint16_t first_index,uint16_t last_index,Bitmap_Font* font,SDL_Rect rect_text_first_item,std::vector<std::string> items,std::vector<uint8_t> items_states,std::vector<uint16_t>items_colors,std::vector<uint8_t>& items_textures,int8_t z_index,uint16_t separationX,uint16_t separationY,uint8_t orientation,bool disabled_text){
 
-   if(font==NULL || font_sys==NULL){
+   if(font==NULL){
      return;
    }
    SDL_Texture* texture_font=font->get_texture();
@@ -1170,7 +1191,7 @@ void Render_DrawSystem::draw_textList(uint16_t first_index,uint16_t last_index,F
       if(i>=items.size()){
         break;
       }
-      Rendered_Text* itemText_render=font_sys->get_Rendered_Text(items_textures[i]);
+      Rendered_Text* itemText_render=EngineContext::get().get_font_sys().get_Rendered_Text(items_textures[i]);
       RenderCommand cmd;
       SDL_Rect rect_text;
       rect_text.w=rect_text_first_item.w;
@@ -1221,7 +1242,7 @@ void Render_DrawSystem::draw_textList(uint16_t first_index,uint16_t last_index,F
          SDL_RenderCopy(main_render,texture_font,&glyph_rect,&char_rect);
          posChar_X+=temp_glyph->w;
       }
-      items_textures[i]=font_sys->save_text(text_texture,rect_text.w,rect_text.h);
+      items_textures[i]=EngineContext::get().get_font_sys().save_text(text_texture,rect_text.w,rect_text.h);
       SDL_SetRenderTarget(main_render,initial_target);
       SDL_Point pt;
       SDL_Rect rect_texture={0,0,rect_text.w,rect_text.h};
@@ -1263,20 +1284,21 @@ void Render_DrawSystem::draw_extrem_ValueBar(SDL_Texture* tex,SDL_Rect world_rec
 
 
 //Draw a ValueBar Sprites
-bool Render_DrawSystem::draw_Valuebar_Sprites(SDL_Rect bg_rect,SDL_Rect bar_rect,textureManager_system* texture_sys,int8_t z_index,ValueBar* bar,UI_System* ui_sys){
-     if(bar==NULL || texture_sys==NULL || ui_sys==NULL){
+bool Render_DrawSystem::draw_Valuebar_Sprites(SDL_Rect bg_rect,SDL_Rect bar_rect,int8_t z_index,ValueBar* bar,UI_System* ui_sys){
+     if(bar==NULL || ui_sys==NULL){
           return false;
      }
 
      //get the main texture and requerids Sprite Rects
      SDL_Rect ref_rect;
-     SDL_Texture* main_tex= texture_sys->get_texture_fromSprite(ref_rect,bar->visuals.spriteStyle.sprites_bar[VALUEBAR_STATE_COMPLETE]);
+     textureManager_system texture_sys=EngineContext::get().get_texture_sys();
+     SDL_Texture* main_tex= texture_sys.get_texture_fromSprite(ref_rect,bar->visuals.spriteStyle.sprites_bar[VALUEBAR_STATE_COMPLETE]);
      if(main_tex==NULL){
          return false;
      }
-     SDL_Rect extremeBg_left_rect=texture_sys->get_RectSprite(bar->visuals.spriteStyle.sprites_bg[0]);
-     SDL_Rect centerBg_rect=texture_sys->get_RectSprite(bar->visuals.spriteStyle.sprites_bg[1]);
-     SDL_Rect extremeBg_right_rect=texture_sys->get_RectSprite(bar->visuals.spriteStyle.sprites_bg[2]);
+     SDL_Rect extremeBg_left_rect=texture_sys.get_RectSprite(bar->visuals.spriteStyle.sprites_bg[0]);
+     SDL_Rect centerBg_rect=texture_sys.get_RectSprite(bar->visuals.spriteStyle.sprites_bg[1]);
+     SDL_Rect extremeBg_right_rect=texture_sys.get_RectSprite(bar->visuals.spriteStyle.sprites_bg[2]);
 
      uint16_t actual_pos=0;
      uint16_t end_pos=0;
@@ -1414,7 +1436,7 @@ bool Render_DrawSystem::draw_Valuebar_Sprites(SDL_Rect bg_rect,SDL_Rect bar_rect
              }
          }
 
-         SDL_Rect rect_sprite=texture_sys->get_RectSprite(target_sprite);
+         SDL_Rect rect_sprite=texture_sys.get_RectSprite(target_sprite);
          actual_pos+=target_size;
          if(rect_sprite.w==0 && rect_sprite.h==0){
             continue;
@@ -1446,7 +1468,7 @@ bool Render_DrawSystem::draw_Valuebar_Sprites(SDL_Rect bg_rect,SDL_Rect bar_rect
 }
 
 //Draw a ScrollBar
-void Render_DrawSystem::draw_scrollBar(ScrollBar* scroll,textureManager_system* texture_sys,SDL_Rect rect_container,int8_t z_index){
+void Render_DrawSystem::draw_scrollBar(ScrollBar* scroll,SDL_Rect rect_container,int8_t z_index){
      SDL_Rect rect_scroll;
      SDL_Rect rect_bar;
      SDL_Rect left_btn;
@@ -1499,7 +1521,8 @@ void Render_DrawSystem::draw_scrollBar(ScrollBar* scroll,textureManager_system* 
 
      bool use_color=true;
      SDL_Rect rect_sprite_btns;
-     SDL_Texture* tex_btns=texture_sys->get_texture_fromSprite(rect_sprite_btns,scroll->visual.buttons_sprite);
+     textureManager_system texture_sys=EngineContext::get().get_texture_sys();
+     SDL_Texture* tex_btns=texture_sys.get_texture_fromSprite(rect_sprite_btns,scroll->visual.buttons_sprite);
      if(tex_btns!=NULL){
         use_color=false;
      }
@@ -1534,11 +1557,10 @@ void Render_DrawSystem::draw_scrollBar(ScrollBar* scroll,textureManager_system* 
 
 }
 //Draw the Sprite Composer
-void Render_DrawSystem:: draw_spriteComposer(Scene* target_scene,textureManager_system* texture_sys,uint16_t index_entity,int8_t z_index,float centerX,float centerY,float angle,float initial_angle,bool flipped){
-  if(target_scene==NULL){
-       return;
-  }
-  SpriteComposer_System* composer_sys=target_scene->get_SpriteComposer_sys();
+void Render_DrawSystem:: draw_spriteComposer(uint16_t index_entity,int8_t z_index,float centerX,float centerY,float angle,float initial_angle,bool flipped){
+
+  textureManager_system texture_sys=EngineContext::get().get_texture_sys();
+  SpriteComposer_System* composer_sys=EngineContext::get().get_scene().get_SpriteComposer_sys();
   if(composer_sys==NULL){
      return;
   }
@@ -1565,13 +1587,13 @@ void Render_DrawSystem:: draw_spriteComposer(Scene* target_scene,textureManager_
       uint16_t index_sprite=sprite.id_sprite;
       SDL_Rect rect_sprite;
       if(main_tex==NULL){
-          main_tex=texture_sys->get_texture_fromSprite(rect_sprite,index_sprite);
+          main_tex=texture_sys.get_texture_fromSprite(rect_sprite,index_sprite);
           if(main_tex==NULL){
              continue;
           }
       }
       else{
-          rect_sprite=texture_sys->get_RectSprite(index_sprite);
+          rect_sprite=texture_sys.get_RectSprite(index_sprite);
       }
 
       SDL_Rect rect_obj;
@@ -1606,14 +1628,13 @@ void Render_DrawSystem:: draw_spriteComposer(Scene* target_scene,textureManager_
 }
 
 //Draw a UI with Sprite Composer
-void Render_DrawSystem::draw_UiSpriteComposer(Scene* target_scene,textureManager_system* texture_sys,uint16_t index_entity,int8_t z_index,float centerX,float centerY,SDL_Rect& rect_composer){
-   if(target_scene==NULL){
-       return;
-  }
-  SpriteComposer_System* composer_sys=target_scene->get_SpriteComposer_sys();
+void Render_DrawSystem::draw_UiSpriteComposer(uint16_t index_entity,int8_t z_index,float centerX,float centerY,SDL_Rect& rect_composer){
+
+  SpriteComposer_System* composer_sys=EngineContext::get().get_scene().get_SpriteComposer_sys();
   if(composer_sys==NULL){
      return;
   }
+  textureManager_system texture_sys=EngineContext::get().get_texture_sys();
   SpriteComposer_Data* composer_spr=composer_sys->get_spriteComposer(index_entity);
   if(composer_spr==NULL){
       return;
@@ -1625,13 +1646,13 @@ void Render_DrawSystem::draw_UiSpriteComposer(Scene* target_scene,textureManager
       uint16_t index_sprite=sprite.id_sprite;
       SDL_Rect rect_sprite;
       if(main_tex==NULL){
-         main_tex=texture_sys->get_texture_fromSprite(rect_sprite,index_sprite);
+         main_tex=texture_sys.get_texture_fromSprite(rect_sprite,index_sprite);
          if(main_tex==NULL){
              continue;
          }
       }
       else{
-           rect_sprite=texture_sys->get_RectSprite(index_sprite);
+           rect_sprite=texture_sys.get_RectSprite(index_sprite);
       }
 
       SDL_Rect rect_obj;
@@ -1660,7 +1681,7 @@ void Render_DrawSystem::draw_UiSpriteComposer(Scene* target_scene,textureManager
 }
 
 //Draw the Tilemap
-void  Render_DrawSystem::draw_tilemap(textureManager_system* texture_sys,System_TileMap* tilemap,Camera2D* cam){
+void  Render_DrawSystem::draw_tilemap(System_TileMap* tilemap,Camera2D* cam){
     if(redraw==REDRAW_ENTITIES && bg_texture!=NULL){
         SDL_RenderCopy(main_render,bg_texture,NULL,NULL);
         return;
@@ -1689,6 +1710,7 @@ void  Render_DrawSystem::draw_tilemap(textureManager_system* texture_sys,System_
     if(max_row>=layer_height){
          max_row=layer_height-1;
     }
+    textureManager_system texture_sys=EngineContext::get().get_texture_sys();
     for(uint32_t row=min_row;row<=max_row;row++){
        uint32_t row_offset=row*layer_width;
        for(uint32_t column=min_col;column<=max_col;column++){
@@ -1708,13 +1730,13 @@ void  Render_DrawSystem::draw_tilemap(textureManager_system* texture_sys,System_
              }
              sprite_id=sprite_id-1;
              SDL_Rect rect_sprite;
-             SDL_Texture* tex=texture_sys->get_texture_fromSprite(rect_sprite,sprite_id);
+             SDL_Texture* tex=texture_sys.get_texture_fromSprite(rect_sprite,sprite_id);
              if(tex!=NULL){
                   SDL_RenderCopy(main_render,tex,&rect_sprite,&rect_tile);
              }
              else{
                   SDL_SetRenderDrawColor(main_render,255,255,255,255);
-                 SDL_RenderFillRect(main_render,&rect_tile);
+                  SDL_RenderFillRect(main_render,&rect_tile);
               }
 
           }
@@ -1728,10 +1750,8 @@ void  Render_DrawSystem::draw_tilemap(textureManager_system* texture_sys,System_
 }
 
 //Request Draw  a ValueBar
-void Render_DrawSystem::request_ValueBar(Scene* target_scene,uint16_t bg_color,uint16_t bar_color,uint16_t bar_w,uint16_t bar_h,float val,uint16_t px,uint16_t py,uint8_t bar_orientation,float life_time,float desplz_x,float desplz_y){
-   if(target_scene==NULL){
-      return;
-   }
+void Render_DrawSystem::request_ValueBar(uint16_t bg_color,uint16_t bar_color,uint16_t bar_w,uint16_t bar_h,float val,uint16_t px,uint16_t py,uint8_t bar_orientation,float life_time,float desplz_x,float desplz_y){
+
    SDL_Rect bg_rect={px,py,bar_w,bar_h};
    SDL_Rect bar_rect={px,py,bar_w,bar_h};
    if(bar_orientation=UI_ORIENTATION_HORIZONTAL){
@@ -1740,7 +1760,7 @@ void Render_DrawSystem::request_ValueBar(Scene* target_scene,uint16_t bg_color,u
    else{
       bar_rect.h=bg_rect.h*val;
    }
-    RenderCommand cmd_bg;
+   RenderCommand cmd_bg;
    RenderCommand cmd_bar;
    cmd_bg.color=bg_color;
    cmd_bg.rect_world=bg_rect;
@@ -1776,16 +1796,11 @@ void Render_DrawSystem::request_ValueBar(Scene* target_scene,uint16_t bg_color,u
 }
 
 //Request draw a Icon
-void Render_DrawSystem::request_icon(Scene* target_scene,uint16_t sprite_id,uint16_t px,uint16_t py,float life_time,float desplz_x,float desplz_y){
-  if(target_scene==NULL){
-      return;
-  }
-  textureManager_system* texture_sys=target_scene->get_texture_system();
-  if(texture_sys==NULL){
-      return;
-  }
+void Render_DrawSystem::request_icon(uint16_t sprite_id,uint16_t px,uint16_t py,float life_time,float desplz_x,float desplz_y){
+
+  textureManager_system texture_sys=EngineContext::get().get_texture_sys();
   SDL_Rect rect_sprite;
-  SDL_Texture* texture_target=texture_sys->get_texture_fromSprite(rect_sprite,sprite_id);
+  SDL_Texture* texture_target=texture_sys.get_texture_fromSprite(rect_sprite,sprite_id);
   if(texture_target==NULL){
      return;
   }
@@ -1815,22 +1830,19 @@ void Render_DrawSystem::request_icon(Scene* target_scene,uint16_t sprite_id,uint
 
 }
 //Request Draw a Text
-void Render_DrawSystem::request_text(Scene* target_scene,std::string text,uint16_t px,uint16_t py,uint8_t font_id,uint16_t color,uint8_t font_style,uint8_t align,float life_time,float desplz_x,float desplz_y){
-   if(target_scene==NULL){
-      return;
-   }
-   Fonts_System* font_sys=target_scene->get_font_sys();
-   Bitmap_Font* font=font_sys->get_font(font_id);
+void Render_DrawSystem::request_text(std::string text,uint16_t px,uint16_t py,uint8_t font_id,uint16_t color,uint8_t align,float life_time,float desplz_x,float desplz_y){
+   Fonts_System font_sys=EngineContext::get().get_font_sys();
+   Bitmap_Font* font=font_sys.get_font(font_id);
    if(font==NULL){
-      return;
+     return;
    }
-   Dinamic_Text* dinamic_target=font_sys->get_Available_DinamicText();
+   Dinamic_Text* dinamic_target=EngineContext::get().get_font_sys().get_Available_DinamicText();
    if(dinamic_target==NULL){
       return;
    }
    SDL_Texture* initial_target=SDL_GetRenderTarget(main_render);
    SDL_Texture* Text_texture=dinamic_target->tex;
-   uint8_t pos_x=0;
+   uint16_t pos_x=0;
    SDL_Texture* font_tex=font->get_texture();
    if(font_tex==NULL){
        return;
@@ -1838,9 +1850,19 @@ void Render_DrawSystem::request_text(Scene* target_scene,std::string text,uint16
    SDL_SetRenderTarget(main_render,Text_texture);
    SDL_SetRenderDrawColor(main_render,0,0,0,0);
    SDL_RenderClear(main_render);
+   if(align!=LABEL_ALIGN_LEFT){
+      uint16_t text_w=font->get_expected_width(text);
+      uint16_t dif=dinamic_target->text_rect.w-text_w;
 
+      if(align==LABEL_ALIGN_RIGHT){
+        pos_x+=dif;
+      }
+      else{
+        pos_x+=(dif*0.5);
+      }
+   }
    for(uint8_t i=0;i<text.length();i++){
-       Glyph* letter=font->get_letter(text[i],font_style);
+       Glyph* letter=font->get_letter(text[i],FONT_VARIANT_NORMAL);
        if(letter==NULL){
           continue;
        }
@@ -1850,11 +1872,10 @@ void Render_DrawSystem::request_text(Scene* target_scene,std::string text,uint16
        pos_x+=letter->w;
    }
    SDL_SetRenderTarget(main_render,initial_target);
-   dinamic_target->availbale=false;
+   dinamic_target->available=false;
    RenderRequest request;
    request.dinamic_text_ptr=dinamic_target;
    SDL_Rect rect_text=dinamic_target->text_rect;
-
    RenderCommand cmd;
    SDL_Rect world_rect={px,py,rect_text.w,rect_text.h};
    SDL_Rect texture_rect=rect_text;
@@ -1878,28 +1899,7 @@ void Render_DrawSystem::request_text(Scene* target_scene,std::string text,uint16
 }
 
 //Request Draw a Line On World Scene
-void Render_DrawSystem::request_line(Scene* target_scene,uint16_t color,float x1,float x2,float y1,float y2,uint16_t thick){
-     if(target_scene==NULL){
-         return;
-     }
-     Camera2D* cam=target_scene->get_camera();
-     if(cam==NULL){
-          return;
-     }
-     y1*=-1;
-     y2*=-1;
-     float left_cam=cam->getLeft();
-     float right_cam=cam->getRight();
-     float top_cam=cam->getTop();
-     float bottom_cam=cam->getBottom();
-     bool on_Camera=(x1+x2>=left_cam)&&(x1<=right_cam)&&(y1+y2>=bottom_cam) &&(y1<=top_cam);
-     if(on_Camera==false){
-          return;
-     }
-     x1-=left_cam;
-     x2-=left_cam;
-     y1-=bottom_cam;
-     y2-=bottom_cam;
+void Render_DrawSystem::request_line(uint16_t color,float x1,float x2,float y1,float y2,uint16_t thick){
 
      RenderLineCommand line_cmd;
      line_cmd.line_color=color;
@@ -1929,3 +1929,55 @@ SDL_Window* Render_DrawSystem::get_win(){
 SDL_Renderer* Render_DrawSystem::get_win_render(){
   return main_render;
 }
+
+//Exposed Functions to Lua
+int Render_DrawSystem::lua_request_text(lua_State* L){
+   std::string text=string(lua_tostring(L,1));
+   float px=(float) lua_tonumber(L,2);
+   float py=(float) lua_tonumber(L,3);
+   uint8_t fontid=static_cast<uint8_t>(lua_tointeger(L,4));
+   uint16_t color=static_cast<uint16_t>(lua_tointeger(L,5));
+   uint8_t align=static_cast<uint8_t>(lua_tointeger(L,6));
+   float life_time=(float) lua_tonumber(L,7);
+   float desplzVel_x=(float) lua_tonumber(L,8);
+   float desplzVel_y=(float) lua_tonumber(L,9);
+   EngineContext::get().get_drawContext().request_text(text,px,py,fontid,color,align,life_time,desplzVel_x,desplzVel_y);
+   return 0;
+}
+int Render_DrawSystem:: lua_request_Icon(lua_State* L){
+   float px=(float) lua_tonumber(L,1);
+   float py=(float) lua_tonumber(L,2);
+   uint16_t spriteId=static_cast<uint16_t>(lua_tointeger(L,3));
+   float life_time=(float) lua_tonumber(L,4);
+   float desplzVel_x=(float) lua_tonumber(L,5);
+   float desplzVel_y=(float) lua_tonumber(L,6);
+   EngineContext::get().get_drawContext().request_icon(spriteId,px,py,life_time,desplzVel_x,desplzVel_y);
+   return 0;
+}
+int Render_DrawSystem:: lua_request_line(lua_State* L){
+    float x1=(float)lua_tonumber(L,1);
+    float x2=(float)lua_tonumber(L,2);
+    float y1=(float)lua_tonumber(L,3);
+    float y2=(float)lua_tonumber(L,4);
+    uint16_t color=static_cast<uint16_t>(lua_tointeger(L,5));
+    EngineContext::get().get_drawContext().request_line(color,x1,x2,y1,y2,1);
+    return 0;
+}
+int Render_DrawSystem:: lua_request_ValueBar(lua_State* L){
+    uint16_t colorbg=static_cast<uint16_t>(lua_tointeger(L,1));
+    uint16_t colorbar=static_cast<uint16_t>(lua_tointeger(L,2));
+    uint16_t wbg=static_cast<uint16_t>(lua_tointeger(L,3));
+    uint16_t hbg=static_cast<uint16_t>(lua_tointeger(L,4));
+    float value=(float)lua_tonumber(L,5);
+    float px=(float)lua_tonumber(L,6);
+    float py=(float)lua_tonumber(L,7);
+    uint8_t orientation=static_cast<uint8_t>(lua_tointeger(L,8));
+    float life_time=(float)lua_tonumber(L,9);
+    float desplzMov_x=(float)lua_tonumber(L,10);
+    float desplzMov_y=(float)lua_tonumber(L,11);
+
+    EngineContext::get().get_drawContext().request_ValueBar(colorbg,colorbar,wbg,hbg,value,px,py,orientation,life_time,desplzMov_x,desplzMov_y);
+    return 0;
+
+}
+

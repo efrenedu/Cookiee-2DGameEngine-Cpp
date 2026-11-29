@@ -2,6 +2,7 @@
 #include<iostream>
 #include<fstream>
 #include<Scene.h>
+#include<EngineContext.h>
 
 //Load Scene Frome Tiled TMX File
 bool Scene_Loader::LoadSceneTiledXML(const char* filepath,Scene* target_scene,float& w_mapPixels,float& h_mapPixels,std::vector<uint16_t>& ui_entities){
@@ -13,6 +14,14 @@ bool Scene_Loader::LoadSceneTiledXML(const char* filepath,Scene* target_scene,fl
         std::cout << "Error al cargar el XML: " << result.description() << endl;
         return false;
     }
+
+    EngineContext::get().get_audio().Free_System();
+    EngineContext::get().get_font_sys().free_System();
+    EngineContext::get().get_physic_mat_sys().free_system();
+    EngineContext::get().get_texture_sys().free_memory();
+    EngineContext::get().get_physic().reset_world();
+    EngineContext::get().get_drawContext().reset_system();
+    EngineContext::get().get_script_sys().reset_scripts();
 
     // Nodo raíz: <Scene>
     std::map<uint8_t,uint16_t> comps_count;
@@ -34,6 +43,7 @@ bool Scene_Loader::LoadSceneTiledXML(const char* filepath,Scene* target_scene,fl
     uint8_t num_sounds=0;
     uint8_t num_musics=0;
     uint8_t num_fonts=0;
+
     std::unordered_map<uint32_t,uint16_t> hashEntities;
     //Read of Number of Components and Number of Objects
     for(pugi::xml_node tileset_node=sceneNode.child("tileset"); tileset_node; tileset_node = tileset_node.next_sibling("tileset")) {
@@ -58,6 +68,7 @@ bool Scene_Loader::LoadSceneTiledXML(const char* filepath,Scene* target_scene,fl
                    case hashString("camera"):not_entity=true;num_fonts++;break;
                    case hashString("font"):not_entity=true;break;
                    case hashString("UI"):ui_count++;break;
+                   case hashString("Script"):not_entity=true;break;
                    default: break;
                 }
             }
@@ -89,16 +100,12 @@ bool Scene_Loader::LoadSceneTiledXML(const char* filepath,Scene* target_scene,fl
 
     target_scene->reserve_memory(entities_count,comps_count);
     System_TileMap* tilemap_sys=target_scene->get_system_tilemap();
-    textureManager_system* tex_sys=target_scene->get_texture_system();
-    Audio_System* audio_sys=target_scene->get_Audio_sys();
-    Physic_Material_System* physic_sys=target_scene->get_physic_material_sys();
-    Fonts_System* font_sys=target_scene->get_font_sys();
 
     tilemap_sys->reserve_memory(layers_tilemap,w_map,h_map,w_tile);
-    tex_sys->reserve_memory(tileset_count);
-    audio_sys->reserve_memory(num_sounds,num_musics);
-    physic_sys->reserve_memory(num_physic_materials);
-    font_sys->reserve_memory(num_fonts);
+    EngineContext::get().get_texture_sys().reserve_memory(tileset_count);
+    EngineContext::get().get_audio().reserve_memory(num_sounds,num_musics);
+    EngineContext::get().get_physic_mat_sys().reserve_memory(num_physic_materials);
+    EngineContext::get().get_font_sys().reserve_memory(num_fonts);
     ui_entities.reserve(ui_count);
 
     //Read Tilesets
@@ -109,7 +116,7 @@ bool Scene_Loader::LoadSceneTiledXML(const char* filepath,Scene* target_scene,fl
        src_temp=src_temp.substr(src_temp.find_last_of("/\\") + 1);
        string src="assets\\tilesets\\"+src_temp;
        uint16_t first_gid=tileset_node.attribute("firstgid").as_uint(16);
-       tex_sys->add_fromTileset(src.c_str(),first_gid);
+       EngineContext::get().get_texture_sys().add_fromTileset(src.c_str(),first_gid);
     }
     //Read TileMap
     uint8_t layer_actual=0;
@@ -237,7 +244,7 @@ bool Scene_Loader::LoadSceneTiledXML(const char* filepath,Scene* target_scene,fl
                        src=props.get_string("src_sound","");
                        uint32_t hash_name=hashString(entityNode.attribute("name").as_string());
                        src="assets\\musics\\"+src;
-                       audio_sys->add_clip(src.c_str(),true,hash_name);
+                       EngineContext::get().get_audio().add_clip(src.c_str(),true,hash_name);
                        not_entity=true;
                        break;
                     }
@@ -251,7 +258,7 @@ bool Scene_Loader::LoadSceneTiledXML(const char* filepath,Scene* target_scene,fl
                        src=props.get_string("src_sound","");
                        uint32_t hash_name=hashString(entityNode.attribute("name").as_string());
                        src="assets\\sfx\\"+src;
-                       audio_sys->add_clip(src.c_str(),false,hash_name);
+                       EngineContext::get().get_audio().add_clip(src.c_str(),false,hash_name);
                        not_entity=true;
                        break;
                     }
@@ -265,7 +272,7 @@ bool Scene_Loader::LoadSceneTiledXML(const char* filepath,Scene* target_scene,fl
                        float friction=props.get_float("friction",0.0);
                        float dinamic_friction=props.get_float("dinamic_friction",0.0);
                        float retitution=props.get_float("retitution",0.0);
-                       physic_sys->register_material(friction,dinamic_friction,retitution,hash_name);
+                       EngineContext::get().get_physic_mat_sys().register_material(friction,dinamic_friction,retitution,hash_name);
                        not_entity=true;
                        break;
                    }
@@ -316,11 +323,33 @@ bool Scene_Loader::LoadSceneTiledXML(const char* filepath,Scene* target_scene,fl
                       params.exist_variant=available_variants;
                       std::string customDat_src=props.get_string("font_custom_data","");
 
-                      font_sys->add_font(src.c_str(),hash_name,params);
+                      EngineContext::get().get_font_sys().add_font(src.c_str(),hash_name,params);
                       not_entity=true;
                       break;
                    }
                    case "UI"_hash:is_ui=true;ui_entities.push_back(index_entity);break;
+                   case "Script"_hash:{
+                      pugi::xml_node properties_nodes=entityNode.child("properties");
+                      for(pugi::xml_node target_node=properties_nodes.child("property");target_node;target_node=target_node.next_sibling("property")){
+                          string name_attr=target_node.attribute("name").as_string();
+                          props.set_value(name_attr,target_node.attribute("value").as_string());
+                      }
+                      std::string src_script="assets\\lua_scripts\\"+props.get_string("Src_Script","");
+                      std::string alias_name=props.get_string("Alias_Script","");
+                      uint8_t func_count=props.get_uint("Script_Functions_Count",0);
+                      bool permanent=props.get_bool("Script_Is_Global",false);
+                      std::vector<std::string> func_script;
+                      func_script.reserve(func_count);
+                      for(uint8_t i=0;i<func_count;i++){
+                         std::string str_index=to_string(i);
+                         std::string func_target=props.get_string("Script_Function_"+str_index,"");
+                         if(func_target!=""){
+                            func_script.push_back(func_target);
+                         }
+                      }
+                      EngineContext::get().get_script_sys().register_script(src_script,alias_name,func_script,permanent);
+                      not_entity=true;
+                   }
                    default:break;
             }
             if(not_entity==true){
@@ -344,7 +373,7 @@ bool Scene_Loader::LoadSceneTiledXML(const char* filepath,Scene* target_scene,fl
                 }
                 props.set_value(property_id,property_node.attribute("value").as_string());
             }
-            reassign_StringParams(props,physic_sys,font_sys,hashEntities);
+            reassign_StringParams(props,hashEntities);
             target_scene->register_entity(index_entity, mask, props);
             index_entity++;
         }
@@ -356,7 +385,7 @@ bool Scene_Loader::LoadSceneTiledXML(const char* filepath,Scene* target_scene,fl
 }
 
 //Reassign Expected Text Params from Tiled Scenes to the Correct Format
-void Scene_Loader::reassign_StringParams(Entity_Props& props,Physic_Material_System* physic_sys,Fonts_System* font_sys,std::unordered_map<uint32_t ,uint16_t>hash_names){
+void Scene_Loader::reassign_StringParams(Entity_Props& props,std::unordered_map<uint32_t ,uint16_t>hash_names){
    std::string bd_type_str=props.get_string("body_type","");
    if(!bd_type_str.empty()){
       uint8_t bd_type=get_body_type(bd_type_str.c_str());
@@ -381,7 +410,7 @@ void Scene_Loader::reassign_StringParams(Entity_Props& props,Physic_Material_Sys
    }
    std::string mat_str=props.get_string("physic_material","");
    if(!mat_str.empty()){
-       int8_t id=physic_sys->get_material_id(hashString(mat_str.c_str()));
+       int8_t id=EngineContext::get().get_physic_mat_sys().get_material_id(hashString(mat_str.c_str()));
        props.set_value("physic_material",to_string(id));
    }
    //Convert Additional Fixtures of Collider
@@ -421,8 +450,32 @@ void Scene_Loader::reassign_StringParams(Entity_Props& props,Physic_Material_Sys
     std::string font_name=props.get_string("Font_Id","");
     if(!font_name.empty()){
           uint32_t hash_font=hashString(font_name.c_str());
-          uint8_t font_id=font_sys->get_FontId(hash_font);
+          uint8_t font_id=EngineContext::get().get_font_sys().get_FontId(hash_font);
           props.set_value("Font_Id",to_string(font_id));
+    }
+    Script_System script_sys=EngineContext::get().get_script_sys();
+    std::vector<std::string> target_types={"player","enemy","interactuable"};
+    std::vector<std::string> functions_types={"update","on_trigger","on_collision","on_init","on_activate","on_desactivate","on_trigger_exit","on_collision_exit"};
+
+    for(std::string target:target_types){
+        for(std::string function_target:functions_types){
+            std::string target_field="Script_"+target+"_"+function_target;
+            std::string name_script=props.get_string(target_field,"");
+            std::string name_func=props.get_string(target_field+"_Function","");
+
+            if(name_script.empty() || name_func.empty()){
+                props.set_value(target_field,to_string(0xFFFF));
+                props.set_value(target_field+"_Function",to_string(0xFFFF));
+                continue;
+             }
+             uint16_t id_script=script_sys.get_script_id(name_script);
+             props.set_value(target_field,to_string(id_script));
+             if(id_script>=0xFFFF){
+                continue;
+             }
+             uint8_t id_func=script_sys.get_script_function_id(id_script,name_func);
+             props.set_value(target_field+"_Function",to_string(id_func));
+        }
     }
 
 }
@@ -562,7 +615,6 @@ bool Scene_Loader::LoadSceneJSON(const char* filePath, Scene* target_scene,const
    const auto actors_list=json_dat["Actors"];
    for (const auto& element:actors_list){
       int32_t id=element.value("id",0);
-      cout<<id<<endl;
    }
    return true;
 }

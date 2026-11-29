@@ -5,6 +5,7 @@
 #include<box2d/box2d.h>
 #include<string>
 class Physic_Engine_System;
+class lua_State;
 
 enum BODY_TYPES:uint8_t{
    BODY_STATIC=0,
@@ -65,7 +66,6 @@ struct Physic_Material_System{
     void register_material(float e_friction,float d_friction,float retitut,uint32_t hash_name);
     Physic_Material_Data* get_material(int8_t id);
     int8_t get_material_id(uint32_t hash_name);
-
   private:
     std::vector<Physic_Material_Data> list_materials;
 
@@ -121,6 +121,16 @@ public:
     void reserve_memory(uint16_t count_colliders,uint16_t count_entities,uint16_t fillval);
     void register_collider(uint16_t id,uint8_t mat_id,bool trigger, uint16_t mask_col_str,uint16_t bits_str,uint8_t fig_t,float radius,float w,float h,float offsetX,float offsetY,float padding,std::vector<Vertex_Polygon> vertex_list,std::vector<fixture_Data> add_fixtures );
     Collider_Data* get_collider(uint16_t id);
+    void set_material(uint16_t id,uint8_t mat_id);
+    void change_collider_Mask(uint16_t id,uint8_t target_fixture,uint16_t next_mask);
+
+    std::vector<float> get_collider_extents(uint16_t id);
+    static int lua_getColliderExtents(lua_State* L);
+    static int lua_setMaterial(lua_State* L);
+    static int lua_change_collider_Mask(lua_State* L);
+
+
+
 private:
     std::vector<Collider_Data>list_colliders;
     std::vector<uint16_t> EntitytoDense;
@@ -269,6 +279,17 @@ public:
     void set_activeBody(uint16_t id,bool new_state);
     void set_transform(uint16_t id,float new_x,float new_y,float new_angle=0,bool change_angle=false);
     RigidBody_Data* get_body(uint16_t id);
+    void set_gravityBody_scale(uint16_t id,float val);
+    void set_bodyType(uint16_t id,uint8_t type);
+    static int lua_addForce(lua_State* L);
+    static int lua_setVelocity(lua_State * L);
+    static int lua_setAngular_Velocity(lua_State* L);
+    static int lua_addAngular_Force(lua_State* L);
+    static int lua_setBody_Active(lua_State* L);
+    static int lua_setTransform(lua_State* L);
+    static int lua_setGravity_Scale(lua_State* L);
+    static int lua_setBody_Type(lua_State* L);
+    static int lua_get_lastForce(lua_State* L);
 
 private:
     std::vector<RigidBody_Data>list_bodies;

@@ -9,6 +9,7 @@
 class Input_System;
 class Entity_Props;
 class Scene;
+class lua_State;
 
 
 //Orientation for Bars
@@ -497,7 +498,6 @@ struct UI_System
         void Free_Memory();
         void update(float dt,std::vector<uint16_t> ui_entities);
         void update_Widgets_Sprites(Scene* target_scene,std::vector<uint16_t> ui_entities);
-        void Process_Events();
         void set_label_text(std::string text,uint16_t id_label,bool use_typeWritter=false,float speed=0.03);
         void register_Header(uint16_t id,UI_header header);
         void register_button(uint16_t id,std::vector<uint16_t> color_states,std::vector<uint16_t> sprites_states,std::vector<uint16_t> colors_labels,bool is_animated,Button_Event button_evs);
@@ -525,7 +525,12 @@ struct UI_System
         UI_Icon* get_Icon(uint16_t id);
         Slider* get_slider(uint16_t id);
         List_Box* get_list_box(uint16_t id);
-
+        static int lua_setLabel_Text(lua_State* L);
+        static int lua_setBar_Value(lua_State* L);
+        static int lua_setIcon_Sprite(lua_State* L);
+        static int lua_changeIcon_State(lua_State* L);
+        static int lua_changeTextColor(lua_State* L);
+        static int lua_setUI_ActiveState(lua_State* L);
     private:
         bool mouse_inCollisionWidget(uint16_t mouse_x,uint16_t mouse_y,int16_t widget_cx,int16_t widget_cy,uint16_t widget_halfwidth,uint16_t widget_halfheight);
         void update_buttons(uint16_t id,UI_header header,Button* btn,Label*lbl,int16_t scroll_x,int16_t scroll_y,float dt);

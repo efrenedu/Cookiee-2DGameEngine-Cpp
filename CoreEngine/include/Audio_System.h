@@ -5,6 +5,7 @@
 #include<vector>
 #include<string>
 class Game_Config_System;
+class lua_State;
 
 //Engine of Audio
 struct AudioEngine{
@@ -52,6 +53,11 @@ struct Audio_System
       void set_music_second(uint8_t id_music,uint16_t second);
       void set_sfx_volume(float val);
       void set_music_volume(float val);
+      static int Lua_play_sound(lua_State* L);
+      static int Lua_play_music(lua_State* L);
+      static int Lua_stop_music(lua_State* L);
+      static int Lua_resume_music(lua_State* L);
+
   private:
       ma_engine* engine=nullptr;
       std::vector<AudioClip*>sounds;

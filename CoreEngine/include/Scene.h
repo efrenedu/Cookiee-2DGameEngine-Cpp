@@ -9,10 +9,6 @@
 #include <Screen.h>
 #include<Quatree.h>
 
-class Render_DrawSystem;
-class Physic_Engine_System;
-
-
 //Indicate the way to Load the New Scene File
 enum LOADSCENE_MODES:uint8_t{
    LOAD_APPEND=0,
@@ -20,16 +16,21 @@ enum LOADSCENE_MODES:uint8_t{
 
 };
 
+struct Entity_Header{
+   uint32_t hash_name;
+   uint32_t hash_tag;
+   bool active_state;
+
+};
+
 //The Active Scene
 struct Scene{
    public:
-       bool Init(ma_engine * engine);
+       bool Init();
        void free_memory();
        void reserve_memory(int16_t num_elements,map<uint8_t,uint16_t> components_count);
        void update_scene(float dt);
-       void load_sceneSource();
-       void load_scene(int8_t index);
-       bool require_loadScene();
+       bool load_sceneSource(int8_t index);
        void register_entity(int16_t entity_Id,std::bitset<64> mask,const Entity_Props& props);
        void transform_change(uint16_t id);
        void Execute_Collision_Ev(uint16_t entityA,uint16_t entityB,float normal_x,float normal_y,bool begin_ev);
@@ -37,10 +38,6 @@ struct Scene{
        void set_camera(Camera2D cam);
        System_TileMap* get_system_tilemap();
        Camera2D* get_camera();
-       textureManager_system* get_texture_system();
-       Fonts_System* get_font_sys();
-       Audio_System* get_Audio_sys();
-       Physic_Material_System* get_physic_material_sys();
        uint16_t get_count_entities();
        template<typename T> T* get_component_byName(const char* name,uint16_t id);
        Transform_System* get_transform_sys();
@@ -52,10 +49,26 @@ struct Scene{
        Player_System* get_player_sys();
        Animator_System* get_animator_sys();
        SpriteComposer_System* get_SpriteComposer_sys();
-       Script_System* get_script_system();
+       Interactuable* get_interactuable_sys();
+       Enemy_System* get_enemy_sys();
        std::bitset<64> get_mask(uint16_t id);
        void remove_Jointcomponent(uint16_t id,uint8_t joint_type,bool require_destroy=false);
        Entity_TreeData* get_entity_treeData(uint16_t id);
+       Entity_Header* get_entity_header(uint16_t id);
+       void set_active_entity(uint16_t id,bool val);
+       bool get_activeState_entity(uint16_t id);
+       uint16_t get_entityId_by_hash(uint32_t hash_val);
+       bool entity_has_HashName(uint16_t id,uint32_t hashname);
+       bool entity_has_HashTag(uint16_t id,uint32_t hashtag);
+
+
+       //Exposed Functions to lua
+       static int lua_get_Id_ByHash(lua_State* L);
+       static int lua_Entity_has_hashName(lua_State* L);
+       static int lua_Entity_has_hashTag(lua_State* L);
+       static int lua_setActive_Entity(lua_State* L);
+       static int lua_GetActive_State_Entity(lua_State* L);
+       static int lua_get_Id_ByString(lua_State* L);
     private:
         void process_target_component(components_types comp_type,const Entity_Props& props,uint16_t id_entity);
         void process_basic_component(components_types comp_type,const Entity_Props& props,uint16_t id_entity);
@@ -70,23 +83,21 @@ struct Scene{
         Joint_System join_sys;
         UI_System UI_sys;
         Player_System player_sys;
+        Enemy_System enemy_sys;
+        Interactuable interactuable_sys;
         System_TileMap sys_tilemap;
         Camera2D main_camera;
-        textureManager_system sys_textures;
-        Audio_System audio_sys;
-        Script_System script_sys;
-        Fonts_System fonts_sys;
-        Physic_Material_System physic_material_sys;
         Quatree_System quatree_sys;
+        std::vector<Entity_Header> headers_entities;
         std::vector<std::bitset<64>> components_masks;
-        std::vector<std::string> list_scenes;
         std::vector<Entity_TreeData> entities_quatree_dat;
         std::vector<uint16_t> ui_entities;
         int16_t last_entity;
         float threshold_updateQuatree_Entity;
         bool entities_changes_transform;
-        int8_t next_scene;
 
 };
+
+
 
 #endif // SCENE_H

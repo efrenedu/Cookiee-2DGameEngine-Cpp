@@ -35,6 +35,17 @@ inline constexpr uint8_t ComponentName_to_ComponentIndex(const char* name ){
       case "player"_hash:return components_types::PLAYER_COMP;
       case "spriteComposer"_hash:return components_types::SPRITECOMPOSER_COMP;
       case "UI"_hash:return components_types::UI_COMP;
+      case "enemy"_hash:return components_types::ENEMY_COMP;
+      case "interactuable"_hash:return components_types::INTERACTUABLE_COMP;
+      case "navigator"_hash:return components_types::NAVIGATOR_COMP;
+      case "audio_source"_hash:return components_types::AUDIO_SOURCE_COMP;
+      case "light"_hash:return components_types::LIGHT_SOURCE_COMP;
+      case "combat"_hash:return components_types::COMBAT_SYSTEM_COMP;
+      case "inventory"_hash:return components_types::INVENTORY_COMP;
+      case "projectile"_hash:return components_types::PROJECTILE_COMP;
+      case "pickup"_hash:return components_types::PICKUP_COMP;
+      case "cinematic"_hash:return components_types::CINEMATIC_COMP;
+      case "IA_action"_hash:return components_types::IA_ACTION_DECISION_COMP;
       default: return components_types::UKNOW_COMP;
    }
 
@@ -43,7 +54,8 @@ inline constexpr uint8_t ComponentName_to_ComponentIndex(const char* name ){
 inline constexpr auto GetComponentKeysNames(){
     std::array<const char*,COMP_COUNT> keys={
       "transform","render","camera","collider","rigidbody","joint","animator","spriteComposer","UI",
-      "player","enemy",
+      "player","enemy","interactuable","navigator","audio_source","light","combat","inventory","projectile",
+      "pickup","cinematic","IA_action"
     };
     return keys;
 }
@@ -123,7 +135,8 @@ inline constexpr uint8_t get_AnimatorParam_Id(const char* param_name){
       case "Damage"_hash:return CONDITION_DAMAGED;
       case "Dead"_hash:return CONDITION_DEAD;
       case "Attack"_hash:return CONDITION_ATTACK;
-      case "Second Attack"_hash:return CONDITION_SECOND_ATTACK;
+      case "Attack_Type"_hash:return CONDITION_ATTACK_TYPE;
+      case "Attack_Count"_hash:return CONDITION_ATTACK_COUNT;
       case "Ground"_hash: return CONDITION_GROUND;
       default: return CONDITION_VELOCITY_X;
    }
@@ -158,4 +171,5 @@ inline constexpr uint8_t get_JointType(const char* name){
       default: return JOINT_INVALID;
    }
 }
+
 #endif // HASH_SUPPORT_H

@@ -11,6 +11,7 @@ struct TileLayer{
         void set_tile(uint32_t column,uint32_t row,uint16_t sprite_id);
         void set_tile(uint32_t index_tile,uint16_t sprite_id);
         void reserve_memory(uint32_t w,uint32_t h);
+        void free_memory();
         uint32_t get_width();
         uint32_t get_height();
         uint16_t get_sprite_index(uint32_t tile_index);
@@ -27,6 +28,7 @@ struct System_TileMap
 {
     public:
         void reserve_memory(uint8_t layer_count,uint32_t w_map,uint32_t h_map,uint8_t sz_tiles);
+        void free_system();
         void render_tile(SDL_Renderer* sdl_render);
         void set_tile(uint8_t layer_index,uint32_t column,uint32_t row,uint16_t sprite_id);
         void set_tile(uint8_t layer_index,uint32_t index_tile,uint16_t sprite_id);

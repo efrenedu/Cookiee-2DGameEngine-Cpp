@@ -38,6 +38,11 @@ void TileLayer::reserve_memory(uint32_t w,uint32_t h){
    tiles.assign(w*h,0);
 }
 
+//Free memory
+void TileLayer::free_memory(){
+   tiles.clear();
+}
+
 //Get the Width of Layer(Number of Columns)
 uint32_t TileLayer:: get_width(){
    return width;
@@ -77,6 +82,15 @@ void System_TileMap::reserve_memory(uint8_t layer_count,uint32_t w_map,uint32_t 
        temp_layer.reserve_memory(w_map,h_map);
    }
    tiles_size=sz_tiles;
+}
+
+//Free Memory of Sytem
+void System_TileMap::free_system(){
+
+   for(TileLayer layer:layers){
+       layer.free_memory();
+   }
+   layers.clear();
 }
 
 //Set the Sprite Id of Tile In the Indicated Layer, Column and Row

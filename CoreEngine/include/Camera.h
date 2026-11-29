@@ -4,12 +4,14 @@
 #include<vector>
 class Scene;
 class Quatree_System;
+class lua_State;
 
 //The Camera of Scene
 struct Camera2D{
   public:
     void Init(float pos_x,float pos_y,uint16_t w_view,uint16_t h_view,uint16_t target,float offset_targt_x,float offset_targt_y);
     void update_renderPos();
+    void reset();
     void follow_target(Scene* target_scene);
     void set_viewport(uint16_t w_view,uint16_t h_view);
     void set_position(float new_x,float new_y);
@@ -22,6 +24,7 @@ struct Camera2D{
     std::vector<float> WorlPos_To_ScreenPos(float x_world,float y_world);
     std::vector<uint16_t> get_viewPort_Size();
     std::vector<uint16_t> get_NearEntities();
+    static int lua_worldtoSceen(lua_State* L);
 
   private:
     uint16_t width_viewport=400;
