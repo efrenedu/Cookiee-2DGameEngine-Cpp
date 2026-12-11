@@ -51,8 +51,8 @@ void Player_System::update_player(uint16_t id,float dt){
   std::string call_function=EngineContext::get().get_script_sys().get_function_Name(script_target.script_id,script_target.func_id);
   if(call_function!=""){
      Script_Result result;
-     uint8_t count_args=6;
-     uint8_t count_returns=0;
+     uint8_t count_args=7;
+     uint8_t count_returns=1;
      for(uint8_t i=0;i<count_args;i++){
         Script_Param param;
         switch(i){
@@ -62,6 +62,8 @@ void Player_System::update_player(uint16_t id,float dt){
            case 3:param.param_type=Script_Param_Type_Float;param.float_val=transf->y;break;
            case 4:param.param_type=Script_Param_Type_Float;param.float_val=ply->speed_x;break;
            case 5:param.param_type=Script_Param_Type_Float;param.float_val=ply->speed_y;break;
+           case 6: param.param_type=Script_Param_Type_Uint;param.uint_val=ply->continues;break;
+
            default:break;
         }
         result.args.push_back(param);
@@ -69,6 +71,7 @@ void Player_System::update_player(uint16_t id,float dt){
      for(uint8_t i=0;i<count_returns;i++){
         Script_Param param;
         switch(i){
+           case 0:param.param_type=Script_Param_Type_Uint;param.uint_val=ply->continues;break;
            default:break;
         }
         result.return_values.push_back(param);
@@ -76,6 +79,8 @@ void Player_System::update_player(uint16_t id,float dt){
      result.return_expected_count=count_returns;
      result.function_call=call_function;
      EngineContext::get().get_script_sys().execute_script(result);
+     ply->continues=result.return_values[0].uint_val;
+
   }
 
 
@@ -97,15 +102,17 @@ void Player_System::On_Collision(uint16_t id,uint16_t id_other,float norm_x,floa
   std::string call_function=EngineContext::get().get_script_sys().get_function_Name(script_target.script_id,script_target.func_id);
   if(call_function!=""){
      Script_Result result;
-     uint8_t count_args=4;
+     uint8_t count_args=6;
      uint8_t count_returns=0;
      for(uint8_t i=0;i<count_args;i++){
         Script_Param param;
         switch(i){
            case 0:param.param_type=Script_Param_Type_Uint;param.uint_val=id;break;
            case 1:param.param_type=Script_Param_Type_Uint;param.uint_val=id_other;break;
-           case 2:param.param_type=Script_Param_Type_Float;param.float_val=id_other;break;
-           case 3:param.param_type=Script_Param_Type_Float;param.float_val=id_other;break;
+           case 2:param.param_type=Script_Param_Type_Float;param.float_val=norm_x;break;
+           case 3:param.param_type=Script_Param_Type_Float;param.float_val=norm_y;break;
+           case 4:param.param_type=Script_Param_Type_Float;param.float_val=ply->speed_x;break;
+           case 5:param.param_type=Script_Param_Type_Float;param.float_val=ply->speed_y;break;
 
            default:break;
         }
@@ -140,8 +147,8 @@ void Player_System::On_Trigger(uint16_t id,uint16_t id_other,bool begin_ev){
         switch(i){
            case 0:param.param_type=Script_Param_Type_Uint;param.uint_val=id;break;
            case 1:param.param_type=Script_Param_Type_Uint;param.uint_val=id_other;break;
-           case 2:param.param_type=Script_Param_Type_Float;param.float_val=id_other;break;
-           case 3:param.param_type=Script_Param_Type_Float;param.float_val=id_other;break;
+           case 2:param.param_type=Script_Param_Type_Float;param.float_val=ply->speed_x;break;
+           case 3:param.param_type=Script_Param_Type_Float;param.float_val=ply->speed_y;break;
 
            default:break;
         }
@@ -168,7 +175,7 @@ void Player_System::On_Init(uint16_t id){
   std::string call_function=EngineContext::get().get_script_sys().get_function_Name(script_target.script_id,script_target.func_id);
   if(call_function!=""){
      Script_Result result;
-     uint8_t count_args=3;
+     uint8_t count_args=5;
      uint8_t count_returns=0;
      for(uint8_t i=0;i<count_args;i++){
         Script_Param param;
@@ -176,6 +183,9 @@ void Player_System::On_Init(uint16_t id){
            case 0: param.param_type=Script_Param_Type_Uint;param.int_val=id;break;
            case 1:param.param_type=Script_Param_Type_Float;param.float_val=transf->x;break;
            case 2:param.param_type=Script_Param_Type_Float;param.float_val=transf->y;break;
+           case 3:param.param_type=Script_Param_Type_Float;param.float_val=ply->speed_x;break;
+           case 4:param.param_type=Script_Param_Type_Float;param.float_val=ply->speed_y;break;
+
            default:break;
         }
         result.args.push_back(param);
@@ -202,7 +212,7 @@ void Player_System::On_Activate(uint16_t id,bool val){
   std::string call_function=EngineContext::get().get_script_sys().get_function_Name(script_target.script_id,script_target.func_id);
   if(call_function!=""){
      Script_Result result;
-     uint8_t count_args=3;
+     uint8_t count_args=5;
      uint8_t count_returns=0;
      for(uint8_t i=0;i<count_args;i++){
         Script_Param param;
@@ -210,6 +220,9 @@ void Player_System::On_Activate(uint16_t id,bool val){
            case 0: param.param_type=Script_Param_Type_Uint;param.int_val=id;break;
            case 1:param.param_type=Script_Param_Type_Float;param.float_val=transf->x;break;
            case 2:param.param_type=Script_Param_Type_Float;param.float_val=transf->y;break;
+           case 3:param.param_type=Script_Param_Type_Float;param.float_val=ply->speed_x;break;
+           case 4:param.param_type=Script_Param_Type_Float;param.float_val=ply->speed_y;break;
+
            default:break;
         }
         result.args.push_back(param);

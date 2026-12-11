@@ -47,10 +47,12 @@ struct Scene{
        Joint_System* get_joint_sys();
        UI_System* get_UI_sys();
        Player_System* get_player_sys();
+       Inventory* get_inventory_sys();
        Animator_System* get_animator_sys();
        SpriteComposer_System* get_SpriteComposer_sys();
        Interactuable* get_interactuable_sys();
        Enemy_System* get_enemy_sys();
+       Combat_System* get_combat_sys();
        std::bitset<64> get_mask(uint16_t id);
        void remove_Jointcomponent(uint16_t id,uint8_t joint_type,bool require_destroy=false);
        Entity_TreeData* get_entity_treeData(uint16_t id);
@@ -83,9 +85,11 @@ struct Scene{
         Joint_System join_sys;
         UI_System UI_sys;
         Player_System player_sys;
+        Inventory inventory_sys;
         Enemy_System enemy_sys;
         Interactuable interactuable_sys;
         System_TileMap sys_tilemap;
+        Combat_System combat_sys;
         Camera2D main_camera;
         Quatree_System quatree_sys;
         std::vector<Entity_Header> headers_entities;

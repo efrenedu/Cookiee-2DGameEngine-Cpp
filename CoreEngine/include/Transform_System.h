@@ -26,6 +26,8 @@ struct Transform_System{
         Transform_Data* get_transform(uint16_t id);
         void set_flip(uint16_t id,bool val);
         static int lua_set_flip(lua_State* L);
+        static int lua_get_position(lua_State* L);
+        static int lua_get_rotation(lua_State* L);
     private:
         std::vector<Transform_Data> transform_list;
 

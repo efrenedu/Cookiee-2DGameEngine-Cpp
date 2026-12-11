@@ -1718,8 +1718,10 @@ Rendered_ValueBars* UI_System::get_saved_valueBar_texture(uint8_t index){
 
 //Exposed Functions to Lua
 int UI_System::lua_setLabel_Text(lua_State* L){
-   std::string str=string(lua_tostring(L,1));
-   uint16_t id_lbl=static_cast<uint16_t>(lua_tointeger(L,2));
+
+   uint16_t id_lbl=static_cast<uint16_t>(lua_tointeger(L,1));
+   std::string str=string(lua_tostring(L,2));
+
    bool use_textwritter=(bool)lua_toboolean(L,3);
    float speed=(float)lua_tonumber(L,4);
    EngineContext::get().get_scene().get_UI_sys()->set_label_text(str,id_lbl,use_textwritter,speed);

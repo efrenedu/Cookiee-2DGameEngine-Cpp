@@ -16,7 +16,6 @@ int filter_events(void* user_data,SDL_Event* ev);
 int main( int argc, char* argv[] ){
     AudioEngine engine_audio;
     EngineContext::init();
-
     //Initialize Basic Systems and SDL
     if( SDL_Init( SDL_INIT_VIDEO| SDL_INIT_AUDIO|SDL_INIT_TIMER |SDL_INIT_EVENTS) < 0 ){
         printf( "SDL could not initialize! SDL_Error: %s\n", SDL_GetError() );
@@ -50,21 +49,21 @@ int main( int argc, char* argv[] ){
         EngineContext::get().get_drawContext().Free_System();
         return 0;
     }
-    EngineContext::get().get_audio().Init_System(engine_audio.get_engine(),1.0,1.0);
+    EngineContext::get().get_audio_sys().Init_System(engine_audio.get_engine(),1.0,1.0);
     if(EngineContext::get().get_scene().Init()==false){
 
           engine_audio.free_memory();
-          EngineContext::get().get_audio().Free_System();
+          EngineContext::get().get_audio_sys().Free_System();
           EngineContext::get().get_drawContext().Free_System();
           return 0;
     }
     EngineContext::get().get_font_sys().Init();
     EngineContext::get().get_screen().Init();
-    EngineContext::get().get_physic().Init(9.8,0.0,-1.0);
+    EngineContext::get().get_physic_engine().Init(9.8,0.0,-1.0);
     Timer_System timer_scene;
     EngineContext::get().get_input().init(0.01f);
     EngineContext::get().get_uiEvent().init("UI_Event_Scripts.json");
-    EngineContext::get().get_catalog_sys().Init("");
+    EngineContext::get().get_catalog_sys().Init("Catalago_DataBase.json");
     timer_scene.Init(60);
     SDL_Event evento;
     SDL_SetEventFilter(filter_events,NULL);
@@ -82,17 +81,17 @@ int main( int argc, char* argv[] ){
                 std::cout<<"Fail Loading Scene"<<std::endl;
                 continue;
             }
-            EngineContext::get().get_physic().loadWorld();
+
         }
 
         //Update Scene and Systems
         uint64_t start_time=SDL_GetPerformanceCounter();
         timer_scene.update_deltaTime();
-        EngineContext::get().get_audio().update_system();
-        EngineContext::get().get_physic().update_world(timer_scene.get_delta_time());
+        EngineContext::get().get_audio_sys().update_system();
+        EngineContext::get().get_physic_engine().update_world(timer_scene.get_delta_time());
         EngineContext::get().get_script_sys().update();
         EngineContext::get().get_scene().update_scene(timer_scene.get_delta_time());
-        EngineContext::get().get_physic().update();
+        EngineContext::get().get_physic_engine().update();
         EngineContext::get().get_drawContext().update_requests(timer_scene.get_delta_time());
         EngineContext::get().get_drawContext().draw_scene();
         EngineContext::get().get_input().update(timer_scene.get_delta_time());
@@ -110,9 +109,9 @@ int main( int argc, char* argv[] ){
         timer_scene.Limit_frames(start_time);
     }
     //free SDL Pointers and Systems from memory
-    EngineContext::get().get_physic().clear_world();
+    EngineContext::get().get_physic_engine().clear_world();
     EngineContext::get().get_scene().free_memory();
-    EngineContext::get().get_audio().Free_System();
+    EngineContext::get().get_audio_sys().Free_System();
     engine_audio.free_memory();
     EngineContext::get().get_script_sys().clear_system();
     EngineContext::get().get_texture_sys().free_memory();

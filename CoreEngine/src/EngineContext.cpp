@@ -37,7 +37,7 @@ bool& EngineContext::requiere_finish(){
 UI_event_System& EngineContext::get_uiEvent(){
    return ui_event;
 }
-Physic_Engine_System&  EngineContext::get_physic(){
+Physic_Engine_System&  EngineContext::get_physic_engine(){
    return physic_sys;
 }
 Input_System& EngineContext:: get_input(){
@@ -53,7 +53,7 @@ Screen_System& EngineContext::get_screen(){
    return screen_sys;
 }
 
-Audio_System& EngineContext::get_audio(){
+Audio_System& EngineContext::get_audio_sys(){
    return audio_sys;
 }
 textureManager_system& EngineContext::get_texture_sys(){

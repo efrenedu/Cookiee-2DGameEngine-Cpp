@@ -85,7 +85,7 @@ void UI_event_System::read_Lua_Events(std::string src){
      for(std::string name_func:functions){
         functions_inside.push_back(name_func);
      }
-     if(EngineContext::get().get_script_sys().register_script(src_script,alias_script,functions_inside,true)==false){
+     if(EngineContext::get().get_script_sys().register_script(src_script,alias_script,functions_inside,true,false)==false){
          continue;
      }
      for(std::string name_func:functions_inside){
@@ -153,13 +153,13 @@ void UI_event_System::change_Music_Volume(const EventPayload& payload){
     if(payload.sender_type!=UI_EVENT_SENDER_SLIDER){
        return;
     }
-    EngineContext::get().get_audio().set_music_volume(payload.value_data);
+    EngineContext::get().get_audio_sys().set_music_volume(payload.value_data);
 }
 void UI_event_System::change_volume(const EventPayload& payload){
  if(payload.sender_type!=UI_EVENT_SENDER_SLIDER){
      return;
  }
-  EngineContext::get().get_audio().set_sfx_volume(payload.value_data);
+  EngineContext::get().get_audio_sys().set_sfx_volume(payload.value_data);
 }
 
 //Game State Events

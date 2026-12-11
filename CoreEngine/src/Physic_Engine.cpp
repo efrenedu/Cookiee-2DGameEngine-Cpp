@@ -27,13 +27,13 @@ void contactListener::BeginContact(b2Contact* contact){
    b2Filter filterB=fixtureB->GetFilterData();
 
    if(sensorA || sensorB ){
-      EngineContext::get().get_physic().add_TriggerEvent(entityA,entityB,true);
+      EngineContext::get().get_physic_engine().add_TriggerEvent(entityA,entityB,true);
    }
    else{
       b2WorldManifold worldManifold;
       contact->GetWorldManifold(&worldManifold);
       b2Vec2 norm=worldManifold.normal;
-      EngineContext::get().get_physic().add_CollisionEvent(entityA,entityB,norm.x,norm.y,true);
+      EngineContext::get().get_physic_engine().add_CollisionEvent(entityA,entityB,norm.x,norm.y,true);
    }
 }
 
@@ -51,13 +51,13 @@ void contactListener::EndContact(b2Contact* contact){
    uint16_t entityB= static_cast<uint16_t>(data_fixtureB & 0xFFFF);
 
    if(sensorA || sensorB ){
-      EngineContext::get().get_physic().add_TriggerEvent(entityA,entityB,false);
+      EngineContext::get().get_physic_engine().add_TriggerEvent(entityA,entityB,false);
    }
    else{
       b2WorldManifold worldManifold;
       contact->GetWorldManifold(&worldManifold);
       b2Vec2 norm=worldManifold.normal;
-      EngineContext::get().get_physic().add_CollisionEvent(entityA,entityB,norm.x,norm.y,false);
+      EngineContext::get().get_physic_engine().add_CollisionEvent(entityA,entityB,norm.x,norm.y,false);
    }
 }
 
@@ -87,7 +87,6 @@ void Physic_Engine_System::Init(float gravity,float grav_dirX,float grav_dirY){
    world=new b2World(gravity_dir);
    listener=new contactListener();
    world->SetContactListener(listener);
-   EngineContext::get().get_scene().get_joint_sys()->Init(this);
    accumul_steps=0;
    time_steps=1.0/60.0f;
    posIterations=3;
@@ -149,7 +148,6 @@ void Physic_Engine_System::loadWorld(){
               case BODY_DINAMIC: bddefs.type=b2BodyType::b2_dynamicBody;break;
               case BODY_KINEMATIC: bddefs.type=b2BodyType::b2_kinematicBody;
           }
-
           bddefs.allowSleep=rigidbody_dat->can_sleep;
           bddefs.gravityScale=rigidbody_dat->gravity_scale;
           bddefs.angle=angle;
@@ -178,7 +176,6 @@ void Physic_Engine_System::loadWorld(){
           rigidbody_dat->offsetCenterY=half_sz_y;
        }
        build_fixture(bd,collider_entity,mass,Math_G::to_rad(transform_entity->angle),i);
-
        bd->GetUserData().pointer=static_cast<uintptr_t>(i);
 
    }
@@ -867,7 +864,7 @@ int Physic_Engine_System::Lua_RayCast(lua_State* L){
    float magnitude=(float)lua_tonumber(L,5);
    uint16_t bits_raycast=static_cast<uint16_t>(lua_tonumber(L,6));
 
-   RayCastHit hit=EngineContext::get().get_physic().RayCast(x,y,dirx,diry,magnitude,bits_raycast);
+   RayCastHit hit=EngineContext::get().get_physic_engine().RayCast(x,y,dirx,diry,magnitude,bits_raycast);
    lua_pushboolean(L,hit.hit);
    lua_pushnumber(L,static_cast<lua_Number>(hit.hit_entity));
    lua_pushnumber(L,static_cast<lua_Number>(hit.normal.x));

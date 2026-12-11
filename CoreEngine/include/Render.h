@@ -4,6 +4,15 @@
 #include<vector>
 using namespace std;
 
+//Palette of Predefined Colors
+enum Colors_Pallete:uint16_t{
+   Colors_Pallete_Red=61455,
+   Colors_Pallete_Yellow=65295,
+   Colors_Pallete_Green=3855,
+   Colors_Pallete_Blue=255,
+   Colors_Pallete_White=65535
+};
+
 //Indicate the Way to draw the Sprites
 enum RENDER_MODES:uint8_t{
    NORMAL_MODE=0,MULTIPLY_MODE=1,ADD_MODE=2,

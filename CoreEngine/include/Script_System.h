@@ -15,6 +15,7 @@ enum Functions_Types:uint8_t {
    Function_On_Desactivate=5,
    Function_On_Trigger_Exit=6,
    Function_On_Collision_Exit=7,
+   Function_Trigger_Event=8,
    Function_Count
 };
 
@@ -48,7 +49,9 @@ struct Script_Result{
 //Data of Loaded Script
 struct Script_Data{
     std::vector<std::string> function_avaialble;
+    std::string name_alias;
     uint32_t hash_script;
+    bool Save_Entity_States;
     bool is_global;
 };
 
@@ -57,7 +60,7 @@ struct Script_System
 {
     public:
        bool Init();
-       bool register_script(std::string src_script,std::string alias_name,std::vector<std::string> functions_inside,bool is_global);
+       bool register_script(std::string src_script,std::string alias_name,std::vector<std::string> functions_inside,bool is_global,bool Save_Entity_States);
        uint16_t get_script_id(std::string name_script);
        uint8_t get_script_function_id(uint16_t script_id,std::string func_name);
        std::string get_function_Name(uint16_t script_id,uint8_t func_id);

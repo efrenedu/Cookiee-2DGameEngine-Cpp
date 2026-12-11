@@ -24,10 +24,12 @@ bool Script_System::Init(){
 
 //Bind System Functions
 void Script_System::Init_BindSystemFunctions(){
-   lua_register(L,"Play_Sound",EngineContext::get().get_audio().Lua_play_sound);
-   lua_register(L,"Play_Music",EngineContext::get().get_audio().Lua_play_music);
-   lua_register(L,"Stop_Music",EngineContext::get().get_audio().Lua_stop_music);
-   lua_register(L,"Resume_Music",EngineContext::get().get_audio().Lua_resume_music);
+
+
+   lua_register(L,"Play_Sound",EngineContext::get().get_audio_sys().Lua_play_sound);
+   lua_register(L,"Play_Music",EngineContext::get().get_audio_sys().Lua_play_music);
+   lua_register(L,"Stop_Music",EngineContext::get().get_audio_sys().Lua_stop_music);
+   lua_register(L,"Resume_Music",EngineContext::get().get_audio_sys().Lua_resume_music);
    lua_register(L,"Get_KeyState",EngineContext::get().get_input().get_Lua_KeyState);
    lua_register(L,"Get_MouseState",EngineContext::get().get_input().get_Lua_MouseState);
    lua_register(L,"Get_ActionKey",EngineContext::get().get_input().get_Lua_ActionKey);
@@ -38,7 +40,7 @@ void Script_System::Init_BindSystemFunctions(){
    lua_register(L,"Draw_Icon",EngineContext::get().get_drawContext().lua_request_Icon);
    lua_register(L,"Draw_Line",EngineContext::get().get_drawContext().lua_request_line);
    lua_register(L,"Draw_ValueBar",EngineContext::get().get_drawContext().lua_request_ValueBar);
-   lua_register(L,"Raycast",EngineContext::get().get_physic().Lua_RayCast);
+   lua_register(L,"Raycast",EngineContext::get().get_physic_engine().Lua_RayCast);
    lua_register(L,"Set_NumericParam_Animator",EngineContext::get().get_scene().get_animator_sys()->lua_setNumeric_param_Value);
    lua_register(L,"Set_BooleanParam_Animator",EngineContext::get().get_scene().get_animator_sys()->lua_setBoolean_param_Value);
    lua_register(L,"Get_Param_Animator_Value",EngineContext::get().get_scene().get_animator_sys()->lua_getParam_Value);
@@ -53,6 +55,9 @@ void Script_System::Init_BindSystemFunctions(){
    lua_register(L,"Set_Physic_Material",EngineContext::get().get_scene().get_collider_sys()->lua_setMaterial);
    lua_register(L,"Get_Collider_Extents",EngineContext::get().get_scene().get_collider_sys()->lua_getColliderExtents);
    lua_register(L,"Change_Collider_Mask",EngineContext::get().get_scene().get_collider_sys()->lua_change_collider_Mask);
+   lua_register(L,"Set_Trigger",EngineContext::get().get_scene().get_collider_sys()->lua_set_Trigger);
+   lua_register(L,"Is_Trigger",EngineContext::get().get_scene().get_collider_sys()->lua_is_trigger);
+
    lua_register(L,"Abs",Math_lua::lua_abs);
    lua_register(L,"Pow",Math_lua::lua_pow);
    lua_register(L,"Cos",Math_lua::lua_cos);
@@ -65,8 +70,11 @@ void Script_System::Init_BindSystemFunctions(){
    lua_register(L,"Clamp",Math_lua::lua_clamp);
    lua_register(L,"RandValue",Math_lua::lua_customRandom);
    lua_register(L,"Lerp",Math_lua::lua_lerp);
-   lua_register(L,"World_to_Screen",EngineContext::get().get_scene().get_camera()->lua_worldtoSceen);
+   lua_register(L,"World_to_Screen",EngineContext::get().get_scene().get_camera()->lua_worldtoScreen);
    lua_register(L,"Set_Flip",EngineContext::get().get_scene().get_transform_sys()->lua_set_flip);
+   lua_register(L,"Get_Position",EngineContext::get().get_scene().get_transform_sys()->lua_get_position);
+   lua_register(L,"Get_Rotation",EngineContext::get().get_scene().get_transform_sys()->lua_get_rotation);
+
    lua_register(L,"Set_Active",EngineContext::get().get_scene().lua_setActive_Entity);
    lua_register(L,"Is_Active",EngineContext::get().get_scene().lua_GetActive_State_Entity);
    lua_register(L,"Has_HashName",EngineContext::get().get_scene().lua_Entity_has_hashName);
@@ -83,6 +91,45 @@ void Script_System::Init_BindSystemFunctions(){
    lua_register(L,"Set_UI_Active",EngineContext::get().get_scene().get_UI_sys()->lua_setUI_ActiveState);
    lua_register(L,"Is_Paused",EngineContext::get().lua_get_pause);
    lua_register(L,"Set_Pause",EngineContext::get().lua_set_pause);
+   lua_register(L,"Open_Chest",EngineContext::get().get_scene().get_interactuable_sys()->lua_open_chest);
+   lua_register(L,"Set_Loot_Chest",EngineContext::get().get_scene().get_interactuable_sys()->lua_set_chest_loot);
+
+   lua_register(L,"Get_PickUp_Item",EngineContext::get().get_scene().get_interactuable_sys()->lua_get_pickupItem);
+   lua_register(L,"Show_PickUp",EngineContext::get().get_scene().get_interactuable_sys()->lua_show_pickup);
+   lua_register(L,"Retrieve_Chest_Content",EngineContext::get().get_scene().get_interactuable_sys()->lua_retrieve_chest_content);
+
+   lua_register(L,"Has_Key_Interactuable",EngineContext::get().get_scene().get_interactuable_sys()->lua_has_Interactuable_key);
+   lua_register(L,"Is_CorrectCode_Interactuable",EngineContext::get().get_scene().get_interactuable_sys()->lua_is_Correct_Interactuable_code);
+   lua_register(L,"Trigger_Mechanism",EngineContext::get().get_scene().get_interactuable_sys()->lua_trigger_mechanism);
+   lua_register(L,"Show_Hint_Interactuable",EngineContext::get().get_scene().get_interactuable_sys()->lua_show_hint);
+   lua_register(L,"Use_Portal",EngineContext::get().get_scene().get_interactuable_sys()->lua_use_portal);
+   lua_register(L,"Set_Interactuable_Open_State",EngineContext::get().get_scene().get_interactuable_sys()->lua_Set_openState_Interactuable);
+   lua_register(L,"Get_InteractuableState",EngineContext::get().get_scene().get_interactuable_sys()->lua_get_InteractuableState);
+   lua_register(L,"Set_Interactuable_Lock_Value",EngineContext::get().get_scene().get_interactuable_sys()->lua_set_lockState_Interactuable);
+   lua_register(L,"Add_Item_Inventory",EngineContext::get().get_scene().get_inventory_sys()->lua_add_Item);
+   lua_register(L,"Consume_Item_Inventory",EngineContext::get().get_scene().get_inventory_sys()->lua_consume_Item);
+   lua_register(L,"Exist_Item_Inventory",EngineContext::get().get_scene().get_inventory_sys()->lua_Item_Exist);
+   lua_register(L,"Get_Item_Amount",EngineContext::get().get_scene().get_inventory_sys()->lua_get_item_amount);
+   lua_register(L,"Set_Expand_Carry_Item_Inventory",EngineContext::get().get_scene().get_inventory_sys()->lua_set_expand_carry);
+
+   lua_register(L,"Get_Item_Inventory_bySlot",EngineContext::get().get_scene().get_inventory_sys()->lua_getItem_bySlot);
+   lua_register(L,"Get_Slot_Inventory_byItem",EngineContext::get().get_scene().get_inventory_sys()->lua_getSlot_byItem);
+   lua_register(L,"Add_Money_Inventory",EngineContext::get().get_scene().get_inventory_sys()->lua_add_Money);
+   lua_register(L,"Remove_Money_Inventory",EngineContext::get().get_scene().get_inventory_sys()->lua_remove_Money);
+   lua_register(L,"Has_Money_Inventory",EngineContext::get().get_scene().get_inventory_sys()->lua_has_Money);
+   lua_register(L,"Get_Money_Inventory",EngineContext::get().get_scene().get_inventory_sys()->lua_get_money);
+   lua_register(L,"Set_Money_Limit_Inventory",EngineContext::get().get_scene().get_inventory_sys()->lua_set_limit_money);
+   lua_register(L,"Verify_Generated_Items",EngineContext::get().get_catalog_sys().lua_verify_dinamic_items);
+   lua_register(L,"Use_Item",EngineContext::get().get_scene().get_inventory_sys()->lua_use_item);
+   lua_register(L,"Apply_Damage",EngineContext::get().get_scene().get_combat_sys()->lua_apply_damage);
+   lua_register(L,"Apply_Recover",EngineContext::get().get_scene().get_combat_sys()->lua_apply_recover);
+   lua_register(L,"Apply_Combat_Effects",EngineContext::get().get_scene().get_combat_sys()->lua_apply_effects);
+   lua_register(L,"Apply_Apply_Skill",EngineContext::get().get_scene().get_combat_sys()->lua_apply_skill);
+   lua_register(L,"Get_Life_Data",EngineContext::get().get_scene().get_combat_sys()->lua_get_life_data);
+   lua_register(L,"Get_Energy_Data",EngineContext::get().get_scene().get_combat_sys()->lua_get_energy_data);
+   lua_register(L,"Get_Combat_Effects_Data",EngineContext::get().get_scene().get_combat_sys()->lua_get_effects_on_entity);
+   lua_register(L,"Entity_Is_Dead",EngineContext::get().get_scene().get_combat_sys()->lua_entity_dead);
+
 
 }
 
@@ -128,7 +175,6 @@ void Script_System::Init_BindSystemEnums(){
   addEnumEntry(L,"AnimatorParam_Ground",CONDITION_GROUND);
   addEnumEntry(L,"AnimatorParam_Attack_Type",CONDITION_ATTACK_TYPE);
   addEnumEntry(L,"AnimatorParam_Attack_Count",CONDITION_ATTACK_COUNT);
-
   lua_setglobal(L,"AnimatorParams");
 
   lua_newtable(L);
@@ -162,22 +208,44 @@ void Script_System::Init_BindSystemEnums(){
   addEnumEntry(L,"Align_Center",LABEL_ALIGN_CENTER);
   lua_setglobal(L,"TextAlign");
 
+  lua_newtable(L);
+  addEnumEntry(L,"Color_Red",Colors_Pallete_Red);
+  addEnumEntry(L,"Color_Yellow",Colors_Pallete_Yellow);
+  addEnumEntry(L,"Color_Green",Colors_Pallete_Green);
+  addEnumEntry(L,"Color_Blue",Colors_Pallete_Blue);
+  addEnumEntry(L,"Color_White",Colors_Pallete_White);
+  lua_setglobal(L,"Colors_Pallete");
+
+  lua_newtable(L);
+  addEnumEntry(L,"State_Open",Interactuable_State_Open);
+  addEnumEntry(L,"State_Close",Interactuable_State_Closed);
+  addEnumEntry(L,"State_Lock",Interactuable_State_Locked);
+  lua_setglobal(L,"Interactuable_States");
+
 }
 
 
 //Free The Script System
 void Script_System::clear_system(){
+   if(L==NULL){
+      available_scripts.clear();
+      return;
+   }
    for(uint16_t i=0;i<available_scripts.size();i++){
+      if(available_scripts[i].Save_Entity_States){
+        lua_pushnil(L);
+        std::string temp_name=available_scripts[i].name_alias+"_Entity_States";
+        lua_setglobal(L,temp_name.c_str());
+      }
       for(std::string f_name:available_scripts[i].function_avaialble){
           lua_pushnil(L);
           lua_setglobal(L,f_name.c_str());
       }
   }
-   available_scripts.clear();
-   if(L!=NULL){
-      delete L;
-      L=NULL;
-   }
+  available_scripts.clear();
+  lua_close(L);
+  L=NULL;
+
 }
 
 
@@ -190,7 +258,7 @@ void Script_System::update(){
 }
 
 
-bool Script_System::register_script(std::string src_script,std::string name, std::vector<std::string> functions_inside,bool is_global){
+bool Script_System::register_script(std::string src_script,std::string name, std::vector<std::string> functions_inside,bool is_global,bool Save_Entity_States){
    std::vector<std::string> functions_insideScript;
    if(luaL_dofile(L,src_script.c_str())!=LUA_OK){
       const char* err=lua_tostring(L,-1);
@@ -207,7 +275,9 @@ bool Script_System::register_script(std::string src_script,std::string name, std
    Script_Data data;
    data.function_avaialble=functions_insideScript;
    data.hash_script=hashString(name.c_str());
+   data.name_alias=name;
    data.is_global=is_global;
+   data.Save_Entity_States=Save_Entity_States;
    available_scripts.push_back(data);
    scripts_count++;
    return true;
@@ -221,10 +291,16 @@ void Script_System::reset_scripts(){
          persistent_scripts.push_back(available_scripts[i]);
          continue;
       }
+      if(available_scripts[i].Save_Entity_States){
+         lua_pushnil(L);
+         std::string temp_name=available_scripts[i].name_alias+"_Entity_States";
+         lua_setglobal(L,temp_name.c_str());
+      }
       for(std::string f_name:available_scripts[i].function_avaialble){
           lua_pushnil(L);
           lua_setglobal(L,f_name.c_str());
       }
+
   }
   available_scripts.clear();
   available_scripts=persistent_scripts;
@@ -249,7 +325,7 @@ void Script_System::execute_script(Script_Result& result){
          case Script_Param_Type_Float:lua_pushnumber(L,(lua_Number)param.float_val);args_count++;break;
          case Script_Param_Type_Bool:lua_pushboolean(L,param.boolean_val);args_count++;break;
          case Script_Param_Type_Int:lua_pushinteger(L,(lua_Integer)param.int_val);args_count++;break;
-         case Script_Param_Type_Uint:lua_pushnumber(L,(lua_Number)param.uint_val);args_count++;break;
+         case Script_Param_Type_Uint:lua_pushinteger(L,(lua_Integer)param.uint_val);args_count++;break;
          default:break;
       }
   }
@@ -266,7 +342,7 @@ void Script_System::execute_script(Script_Result& result){
          case Script_Param_Type_Float:param.float_val=(float)lua_tonumber(L,-(index));break;
          case Script_Param_Type_Bool:param.boolean_val=(bool)lua_toboolean(L,-(index));break;
          case Script_Param_Type_Int:param.int_val=static_cast<int16_t>(lua_tointeger(L,-(index)));break;
-         case Script_Param_Type_Uint:param.uint_val=static_cast<uint16_t>(lua_tonumber(L,-(index)));break;
+         case Script_Param_Type_Uint:param.uint_val=static_cast<uint16_t>(lua_tointeger(L,-(index)));break;
          default:break;
       }
       result.return_values[i]=param;

@@ -26,12 +26,12 @@ struct EngineContext
         bool& is_paused();
         bool& requiere_finish();
         UI_event_System& get_uiEvent();
-        Physic_Engine_System& get_physic();
+        Physic_Engine_System& get_physic_engine();
         Input_System& get_input();
         Game_Config_System& get_config();
         Render_DrawSystem& get_drawContext();
         Screen_System& get_screen();
-        Audio_System& get_audio();
+        Audio_System& get_audio_sys();
         textureManager_system& get_texture_sys();
         Fonts_System& get_font_sys();
         Physic_Material_System& get_physic_mat_sys();

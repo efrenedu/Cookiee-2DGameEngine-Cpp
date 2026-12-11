@@ -24,7 +24,7 @@ struct Camera2D{
     std::vector<float> WorlPos_To_ScreenPos(float x_world,float y_world);
     std::vector<uint16_t> get_viewPort_Size();
     std::vector<uint16_t> get_NearEntities();
-    static int lua_worldtoSceen(lua_State* L);
+    static int lua_worldtoScreen(lua_State* L);
 
   private:
     uint16_t width_viewport=400;

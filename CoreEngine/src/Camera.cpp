@@ -143,7 +143,7 @@ std::vector<uint16_t> Camera2D::get_viewPort_Size(){
 }
 
 //Exposed Function to Lua
-int Camera2D::lua_worldtoSceen(lua_State* L){
+int Camera2D::lua_worldtoScreen(lua_State* L){
   float x_pos=(float)lua_tonumber(L,1);
   float y_pos=(float) lua_tonumber(L,2);
   std::vector<float> pos_screen=EngineContext::get().get_scene().get_camera()->WorlPos_To_ScreenPos(x_pos,y_pos);

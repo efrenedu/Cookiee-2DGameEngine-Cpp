@@ -123,11 +123,16 @@ public:
     Collider_Data* get_collider(uint16_t id);
     void set_material(uint16_t id,uint8_t mat_id);
     void change_collider_Mask(uint16_t id,uint8_t target_fixture,uint16_t next_mask);
+    void set_trigger(uint16_t id,uint8_t target_fixture,bool val);
+    bool is_trigger(uint16_t id,uint8_t target_fixture);
 
     std::vector<float> get_collider_extents(uint16_t id);
     static int lua_getColliderExtents(lua_State* L);
     static int lua_setMaterial(lua_State* L);
     static int lua_change_collider_Mask(lua_State* L);
+    static int lua_set_Trigger(lua_State* L);
+    static int lua_is_trigger(lua_State* L);
+
 
 
 
@@ -220,7 +225,6 @@ struct EntityJoint_Data{
 //System  of Joint Component
 struct Joint_System{
 public:
-    void Init(Physic_Engine_System* sys);
     void free_system();
     void reserve_memory(uint16_t count_joints,uint16_t count_entities,uint16_t fillval);
     void unregister_joint(uint16_t id,uint8_t joint_type,int8_t& countTarget_joints,bool require_destroy_joint=false);
@@ -236,7 +240,6 @@ public:
     Pulley_Join_Data* get_pulley_joint(uint16_t id);
 private:
     void destroy_joint(b2Joint* jointptr);
-    Physic_Engine_System * physic_sys=nullptr;
     std::vector<Distance_Join_Data> distance_joint_list;
     std::vector<Revolute_Join_Data> revolute_joint_list;
     std::vector<Weld_Join_Data> weld_joint_list;

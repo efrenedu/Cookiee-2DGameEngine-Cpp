@@ -143,6 +143,7 @@ std::vector<float> Collider_System::get_collider_extents(uint16_t id){
    return res;
 }
 
+//Set Mask of Collider
 void Collider_System::change_collider_Mask(uint16_t id,uint8_t target_fixture,uint16_t next_mask){
    Collider_Data* col=get_collider(id);
    if(col==NULL){
@@ -158,6 +159,40 @@ void Collider_System::change_collider_Mask(uint16_t id,uint8_t target_fixture,ui
    }
    col->Additional_fixtures[fixture_index].mask_fixture=next_mask;
 }
+
+//Change Trigger Value
+void Collider_System::set_trigger(uint16_t id,uint8_t target_fixture,bool val){
+   Collider_Data* col=get_collider(id);
+   if(col==NULL){
+       return;
+   }
+   if(target_fixture==0){
+      col->is_trigger=val;
+      return;
+   }
+   uint8_t fixture_index=target_fixture-1;
+   if(fixture_index>=col->Additional_fixtures.size()){
+       return;
+   }
+   col->Additional_fixtures[fixture_index].is_sensor=val;
+}
+
+//Get Trigger Value of Collider
+bool Collider_System::is_trigger(uint16_t id,uint8_t fixture_id){
+   Collider_Data* col=get_collider(id);
+   if(col==NULL){
+       return false;
+   }
+   if(fixture_id==0){
+      return col->is_trigger;
+   }
+   uint8_t fixture_index=fixture_id-1;
+   if(fixture_index>=col->Additional_fixtures.size()){
+       return false;
+   }
+  return col->Additional_fixtures[fixture_id].is_sensor;
+}
+
 
 //Exposed Functions to Lua
 int Collider_System::lua_setMaterial(lua_State* L){
@@ -183,12 +218,22 @@ int Collider_System::lua_change_collider_Mask(lua_State* L){
 
 }
 
-//Joint System Methods
-
-//Init the System
-void Joint_System::Init(Physic_Engine_System* sys){
-   physic_sys=sys;
+int Collider_System::lua_set_Trigger(lua_State* L){
+   uint16_t id=static_cast<uint16_t>(lua_tointeger(L,1));
+   uint8_t id_fixture=static_cast<uint8_t>(lua_tointeger(L,2));
+   bool val=(bool)lua_toboolean(L,3);
+   EngineContext::get().get_scene().get_collider_sys()->set_trigger(id,id_fixture,val);
+   return 0;
 }
+int Collider_System::lua_is_trigger(lua_State* L){
+   uint16_t id=static_cast<uint16_t>(lua_tointeger(L,1));
+   uint8_t id_fixture=static_cast<uint8_t>(lua_tointeger(L,2));
+   bool val=EngineContext::get().get_scene().get_collider_sys()->is_trigger(id,id_fixture);
+   lua_pushboolean(L,val);
+   return 1;
+}
+
+//Joint System Methods
 
 //Reserve Memory for the System
 void Joint_System::reserve_memory(uint16_t count_joint,uint16_t count_entities,uint16_t fillval){
@@ -223,10 +268,8 @@ void Joint_System::destroy_joint(b2Joint* jointptr){
   if(jointptr==nullptr){
      return;
   }
-  if(physic_sys==nullptr){
-      return;
-  }
-  physic_sys->request_destroy_joint(jointptr);
+
+  EngineContext::get().get_physic_engine().request_destroy_joint(jointptr);
 }
 
 //Register a Distance Joint

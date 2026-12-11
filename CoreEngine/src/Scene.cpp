@@ -36,8 +36,8 @@ bool Scene::Init(){
         audio_volume=Math_G::Clamp(Converter::strTo_Float(audio_config["Sfx_Volume"]),0,1.0);
       }
    }
-   EngineContext::get().get_audio().set_music_volume(music_volume);
-   EngineContext::get().get_audio().set_sfx_volume(audio_volume);
+   EngineContext::get().get_audio_sys().set_music_volume(music_volume);
+   EngineContext::get().get_audio_sys().set_sfx_volume(audio_volume);
    quatree_sys.Init(3);
    last_entity=0;
    entities_changes_transform=true;
@@ -110,11 +110,21 @@ void Scene::reserve_memory(int16_t num_elements,map<uint8_t,uint16_t> components
               player_sys.reserve_memory(components_count[i],num_elements,0xFFFF);
               break;
            }
+           case components_types::INVENTORY_COMP:{
+              inventory_sys.reserve_memory(components_count[i],num_elements);
+              break;
+           }
            case components_types::ENEMY_COMP:{
               enemy_sys.Reserve_Memory(components_count[i],num_elements);
+              break;
            }
            case components_types::INTERACTUABLE_COMP:{
-               interactuable_sys.reserve_memory(components_count[i],num_elements);
+               interactuable_sys.reserve_memory(num_elements);
+                break;
+           }
+           case components_types::COMBAT_SYSTEM_COMP:{
+              combat_sys.Reserve_Memory(components_count[i],num_elements);
+              break;
            }
            default:{
                break;
@@ -156,14 +166,17 @@ void Scene::update_scene(float dt){
 
           }
       }
+      if(HasComponentBit(mask,COMBAT_SYSTEM_COMP)){
+          combat_sys.update_entity(index,dt);
+      }
       if(HasComponentBit(mask,PLAYER_COMP)){
            player_sys.update_player(index,dt);
       }
       else if(HasComponentBit(mask,ENEMY_COMP)){
-          enemy_sys.update_enemy(mask,index,this,dt);
+          enemy_sys.update_enemy(index,dt);
       }
       if(HasComponentBit(mask,INTERACTUABLE_COMP)){
-         interactuable_sys.update_interactuable(mask,index,this,dt);
+         interactuable_sys.update_interactuable(index,dt);
       }
       if(HasComponentBit(mask,ANIMATOR_COMP) && HasComponentBit(mask,RENDER_COMP)){
             Render_data* render=render_sys.get_render(index);
@@ -959,7 +972,7 @@ void Scene::process_ui_component(components_types comp_type,const Entity_Props& 
 void Scene::process_script_component(components_types comp_type,const Entity_Props& props,uint16_t id_entity){
     switch(comp_type){
        case PLAYER_COMP:{
-          std::vector<std::string> functions_types={"update","on_trigger","on_collision","on_init","on_activate","on_desactivate","on_trigger_exit","on_collision_exit"};
+          std::vector<std::string> functions_types={"update","on_trigger","on_collision","on_init","on_activate","on_desactivate","on_trigger_exit","on_collision_exit","trigger_event"};
           std::vector<Player_Scripts> scripts_ply;
           for(std::string name_func:functions_types){
               uint16_t script_id=props.get_uint("Script_player_"+name_func,0xFFFF);
@@ -977,33 +990,191 @@ void Scene::process_script_component(components_types comp_type,const Entity_Pro
           player_sys.register_player(id_entity,scripts_ply,spdX,spdY,user_controller,count_continues);
           break;
        }
+       case INVENTORY_COMP:{
+          uint16_t initial_money=props.get_uint("Inventory_Money",0);
+          uint16_t items_count=props.get_uint("Inventory_Items_Count",0);
+          std::vector<uint16_t> initial_items;
+          std::vector<int16_t> counts_initial_items;
+          initial_items.assign(items_count,0xFFFF);
+          counts_initial_items.assign(items_count,0);
+          for(uint16_t i=0;i<items_count;i++){
+              std::string index_str=to_string(i);
+              uint16_t item_target=props.get_uint("Inventory_Item_"+index_str,0xFFFF);
+              int16_t count_item_target=props.get_uint("Inventory_Item_Count_"+index_str,0);
+              initial_items[i]=item_target;
+              counts_initial_items[i]=count_item_target;
+          }
+          uint8_t inv_type=props.get_uint("Inventory_Type",Inventory_Type_One_Slot);
+          uint8_t rows_grid=props.get_uint("Inventory_Grid_Rows",0);
+          uint8_t columns_grid=props.get_uint("Inventory_Grid_Columns",0);
+          uint16_t max_items=props.get_uint("Inventory_Max_Items",0);
+          uint8_t max_weight=props.get_uint("Inventory_Max_Weight",0);
+          uint8_t max_bags=props.get_uint("Inventory_Max_Bags",0);
+          uint8_t items_perbag=props.get_uint("Inventory_Items_per_Bag",0);
+          uint16_t limit_money=props.get_uint("Inventory_Limit_Money",0);
+
+          inventory_sys.register_Inventory(id_entity,inv_type,limit_money,max_items,max_weight,columns_grid,rows_grid,items_perbag,max_bags);
+          for(uint8_t i=0;i<initial_items.size();i++){
+              inventory_sys.add_Item(id_entity,initial_items[i],counts_initial_items[i],false);
+          }
+          if(initial_money>0){
+             inventory_sys.add_money(id_entity,initial_money);
+          }
+          break;
+       }
        case ENEMY_COMP:{
-          std::vector<std::string> functions_types={"update","on_trigger","on_collision","on_init","on_activate","on_desactivate","on_trigger_exit","on_collision_exit"};
+          std::vector<std::string> functions_types={"update","on_trigger","on_collision","on_init","on_activate","on_desactivate","on_trigger_exit","on_collision_exit","trigger_event"};
           std::vector<Enemy_Scripts> scripts_enemy;
           for(std::string name_func:functions_types){
-              uint16_t script_id=props.get_uint("Script_Enemy_"+name_func,0xFFFF);
-              uint8_t func_id=props.get_uint("Script_Enemy_"+name_func+"_Function",0xFF);
+              uint16_t script_id=props.get_uint("Script_enemy_"+name_func,0xFFFF);
+              uint8_t func_id=props.get_uint("Script_enemy_"+name_func+"_Function",0xFF);
               Enemy_Scripts next_script;
               next_script.script_id=script_id;
               next_script.func_id=func_id;
               scripts_enemy.push_back(next_script);
           }
-
-           enemy_sys.register_Enemy(id_entity,scripts_enemy);
+           float speed_x=props.get_float("Enemy_Speed_X",0);
+           float speed_y=props.get_float("Enemy_Speed_Y",0);
+           uint8_t type_enemy=props.get_uint("Enemy_Type",0);
+           enemy_sys.register_Enemy(id_entity,type_enemy,speed_x,speed_y,scripts_enemy);
            break;
        }
        case INTERACTUABLE_COMP:{
-          std::vector<std::string> functions_types={"update","on_trigger","on_collision","on_init","on_activate","on_desactivate","on_trigger_exit","on_collision_exit"};
-          std::vector<Interactuable_Scripts> scripts_interactuable;
-          for(std::string name_func:functions_types){
-              uint16_t script_id=props.get_uint("Script_Interactuable_"+name_func,0xFFFF);
-              uint8_t func_id=props.get_uint("Script_Interactuable_"+name_func+"_Function",0xFF);
-              Interactuable_Scripts next_script;
-              next_script.script_id=script_id;
-              next_script.func_id=func_id;
-              scripts_interactuable.push_back(next_script);
+             uint8_t type_interact=props.get_uint("Interactuable_Type",0xFF);
+             Interactuable_Header header;
+             header.mask=0;
+             header.type=type_interact;
+
+             std::vector<std::string> functions_types={"update","on_trigger","on_collision","on_init","on_activate","on_desactivate","on_trigger_exit","on_collision_exit","trigger_event"};
+             std::vector<Interactuable_Scripts> scripts;
+             for(std::string name_func:functions_types){
+                 uint16_t script_id=props.get_uint("Script_interactuable_"+name_func,0xFFFF);
+                 uint8_t func_id=props.get_uint("Script_interactuable_"+name_func+"_Function",0xFF);
+                 Interactuable_Scripts next_script;
+                 next_script.script_id=script_id;
+                 next_script.func_id=func_id;
+                 scripts.push_back(next_script);
+             }
+             header.scripts=scripts;
+             bool has_hint=props.get_bool("Interactuable_has_Hint",false);
+             interactuable_sys.register_header(id_entity,header);
+
+             if(has_hint){
+                std::string message=props.get_string("Interactuable_Hint","");
+                bool hint_enabled=props.get_bool("Interactuable_Hint_Enabled",true);
+                interactuable_sys.register_hint(id_entity,message,hint_enabled);
+             }
+
+             switch(type_interact){
+                case Interactuable_Type_Door:{
+                   bool inital_open=props.get_bool("Interactuable_Door_Open",true);
+                   bool inital_lock=props.get_bool("Interactuable_Door_Lock",false);
+
+                   Key_Data key_requerid;
+                   key_requerid.key_type=props.get_uint("Interactuable_Door_Key_Type",Key_Types::Key_None);
+                   switch(key_requerid.key_type){
+                      case Key_Types::Key_Item:{
+                         key_requerid.id_item=props.get_uint("Interactuable_Door_Key_Item",0xFFFF);
+                         break;
+                      }
+                      case Key_Types::Key_Code:{
+                         key_requerid.code_str=props.get_string("Interactuable_Door_Key_Code","").c_str();
+                      }
+                   }
+                   float time_wait=props.get_float("Interactuable_Door_Time_Wait",0.0);
+                   interactuable_sys.register_Door(id_entity,key_requerid,inital_open,inital_lock,time_wait);
+                   break;
+                }
+                case Interactuable_Type_Portal:{
+                   bool inital_open=props.get_bool("Interactuable_Portal_Open",true);
+                   bool inital_lock=props.get_bool("Interactuable_Portal_Lock",false);
+                   Key_Data key_requerid;
+                   key_requerid.key_type=props.get_uint("Interactuable_Portal_Key_Type",Key_Types::Key_None);
+                   switch(key_requerid.key_type){
+                      case Key_Types::Key_Item:{
+                         key_requerid.id_item=props.get_uint("Interactuable_Portal_Key_Item",0xFFFF);
+                         break;
+                      }
+                      case Key_Types::Key_Code:{
+                         key_requerid.code_str=props.get_string("Interactuable_Portal_Key_Code","").c_str();
+                      }
+                   }
+                   float time_wait=props.get_float("Interactuable_Portal_Time_Wait",0.0);
+                   float teleport_x=props.get_float("Interactuable_Portal_Teleport_X",0);
+                   float teleport_y=props.get_float("Interactuable_Portal_Teleport_Y",0);
+                   interactuable_sys.register_Portal(id_entity,key_requerid,inital_open,inital_lock,teleport_x,teleport_y,time_wait);
+                   break;
+                }
+                case Interactuable_Type_Chest:{
+                  std::vector<uint16_t> items;
+                  std::vector<int16_t> cant_items;
+                  uint8_t items_count=props.get_uint("Interactuable_Chest_Item_Count",0);
+                  uint8_t content_type=props.get_uint("Interactuable_Chest_Content_Type",Chest_Content_Type::Item_Chest_Content);
+                  bool use_dinamic_loot=props.get_bool("Interactuable_Chest_Use_Dinamic_Loot",false);
+
+                  for(uint8_t i=0;i<items_count;i++){
+                      std::string index_str=to_string(i);
+                      uint16_t next_item=props.get_uint("Interactuable_Chest_Item_"+index_str,0xFFFF);
+                      int16_t cant_itm=props.get_uint("Interactuable_Chest_Cant_Item_"+index_str,1);
+
+                      if(next_item>=0xFFFF && cant_itm>0){
+                          continue;
+                      }
+
+                      items.push_back(next_item);
+                      cant_items.push_back(cant_itm);
+                  }
+                  Key_Data key_requerid;
+                  key_requerid.key_type=props.get_uint("Interactuable_Chest_Key_Type",Key_Types::Key_None);
+                  switch(key_requerid.key_type){
+                      case Key_Types::Key_Item:{
+                         key_requerid.id_item=props.get_uint("Interactuable_Chest_Key_Item",0xFFFF);
+                         break;
+                      }
+                      case Key_Types::Key_Code:{
+                         key_requerid.code_str=props.get_string("Interactuable_Chest_Key_Code","").c_str();
+                      }
+                  }
+                  uint16_t money_inside=props.get_uint("Interactuable_Chest_Money",0);
+                  interactuable_sys.register_chest(id_entity,items,cant_items,money_inside,content_type,key_requerid,use_dinamic_loot);
+                  break;
+                }
+                case Interactuable_Type_PickUp:{
+                   uint16_t item_pickup=props.get_uint("Interactuable_PickUp_Item",0xFFFF);
+                   if(item_pickup>=0xFFFF){
+                      break;
+                   }
+                   uint16_t item_count=props.get_uint("Interactuable_PickUp_Item_Count",0);
+                   bool is_dinamic=props.get_bool("Interactuable_PickUp_Dinamic",false);
+                   interactuable_sys.register_pick_up(id_entity,item_pickup,item_count,is_dinamic);
+                   break;
+                }
+                case Interactuable_Type_Mechanism:{
+                   uint8_t action_t=props.get_uint("Interactuable_Mechanism_Action",Mechanism_Action_Type::Mechanism_Trigger_Event);
+                   interactuable_sys.register_mechanism(id_entity,action_t);
+                   break;
+                }
+                case Interactuable_Type_Trap:{
+                   float damage=props.get_float("Interactuable_Trap_Damage",0);
+                   break;
+                }
+                default:break;
+             }
+
+          break;
+       }
+       case COMBAT_SYSTEM_COMP:{
+          uint16_t initial_life=props.get_uint("Combat_Life",1);
+          uint16_t initial_energy=props.get_uint("Combat_Energy",0);
+          std::vector<uint16_t> initial_stats;
+          initial_stats.assign(Stat_Type_Count,0);
+          for(uint8_t i=0;i<Stat_Type_Count;i++){
+              std::string index_str=to_string(i);
+              initial_stats[i]=props.get_uint("Combat_Stat_"+index_str,0);
           }
-          interactuable_sys.register_interactuable(id_entity,scripts_interactuable);
+          float life_regeneration=props.get_float("Combat_Life_Regeneration",0);
+          float energy_regeneration=props.get_float("Combat_Energy_Regeneration",0);
+          combat_sys.Register_Entity(id_entity,initial_life,initial_energy,life_regeneration,energy_regeneration,initial_stats);
           break;
        }
        default:break;
@@ -1030,6 +1201,7 @@ bool Scene::load_sceneSource(int8_t index){
    if(success==false){
       return false;
    }
+   EngineContext::get().get_physic_engine().loadWorld();
 
    std::vector<uint16_t> entities_send;
    entities_send.reserve(last_entity);
@@ -1038,9 +1210,18 @@ bool Scene::load_sceneSource(int8_t index){
       if(HasComponentBit(components_masks[i],PLAYER_COMP)){
           player_sys.On_Init(i);
       }
+      if(HasComponentBit(components_masks[i],ENEMY_COMP)){
+          enemy_sys.on_init(i);
+      }
+      if(HasComponentBit(components_masks[i],INTERACTUABLE_COMP)){
+          interactuable_sys.on_init(i);
+      }
+      if(headers_entities[i].active_state==false && HasComponentBit(components_masks[i],RIGIDBODY_COMP)){
+         rigidbd_sys.set_activeBody(i,false);
+      }
    }
    quatree_sys.Set_World(this,w_map,h_map,entities_send,entities_quatree_dat);
-   EngineContext::get().get_audio().play_music(0,true,0);
+   EngineContext::get().get_audio_sys().play_music(0,true,0);
    main_camera.get_entities_Quatree(&quatree_sys);
    float best_dim=(w_map>h_map)?w_map:h_map;
    uint8_t max_depth=quatree_sys.get_max_depth();
@@ -1087,7 +1268,7 @@ void Scene::transform_change(uint16_t id){
 void Scene::Execute_Collision_Ev(uint16_t entityA,uint16_t entityB,float normal_x,float normal_y,bool begin_ev){
     std::bitset<64> mask_A=components_masks[entityA];
     std::bitset<64> mask_B=components_masks[entityB];
-    vector<components_types> list_targets={PLAYER_COMP};
+    vector<components_types> list_targets={PLAYER_COMP,ENEMY_COMP,INTERACTUABLE_COMP};
     for(components_types target:list_targets){
         if(HasComponentBit(mask_A,target)==false){
             continue;
@@ -1096,6 +1277,14 @@ void Scene::Execute_Collision_Ev(uint16_t entityA,uint16_t entityB,float normal_
           case PLAYER_COMP:{
               player_sys.On_Collision(entityA,entityB,normal_x,normal_y,begin_ev);
               break;
+          }
+          case ENEMY_COMP:{
+             enemy_sys.on_collision(entityA,entityB,normal_x,normal_y,begin_ev);
+             break;
+          }
+          case INTERACTUABLE_COMP:{
+             interactuable_sys.on_collision(entityA,entityB,normal_x,normal_y,begin_ev);
+             break;
           }
            default:break;
         }
@@ -1117,6 +1306,14 @@ void Scene::Execute_Trigger_Ev(uint16_t entityA,uint16_t entityB,bool beginEv){
               player_sys.On_Trigger(entityA,entityB,beginEv);
               break;
            }
+           case ENEMY_COMP:{
+             enemy_sys.on_trigger(entityA,entityB,beginEv);
+             break;
+          }
+          case INTERACTUABLE_COMP:{
+             interactuable_sys.on_trigger(entityA,entityB,beginEv);
+             break;
+          }
            default:break;
         }
     }
@@ -1233,6 +1430,11 @@ Player_System* Scene::get_player_sys(){
    return &player_sys;
 }
 
+//Get the Invetory System
+Inventory* Scene::get_inventory_sys(){
+   return &inventory_sys;
+}
+
 //Get Enemy System
 Enemy_System* Scene::get_enemy_sys(){
     return &enemy_sys;
@@ -1241,6 +1443,11 @@ Enemy_System* Scene::get_enemy_sys(){
 //Get Interactuable System
 Interactuable* Scene::get_interactuable_sys(){
    return &interactuable_sys;
+}
+
+//Get Combat System
+Combat_System* Scene::get_combat_sys(){
+   return &combat_sys;
 }
 
 //Get the Entity Tree Data Required for Quatree Updates
@@ -1280,7 +1487,12 @@ void Scene::set_active_entity(uint16_t id,bool val){
       if(HasComponentBit(mask,PLAYER_COMP)){
           player_sys.On_Activate(id,val);
       }
-
+      if(HasComponentBit(mask,ENEMY_COMP)){
+          enemy_sys.on_activate(id,val);
+      }
+      if(HasComponentBit(mask,INTERACTUABLE_COMP)){
+          interactuable_sys.on_activate(id,val);
+      }
    }
    EngineContext::get().get_drawContext().request_redraw(REDRAW_ENTITIES);
    headers_entities[id].active_state=val;

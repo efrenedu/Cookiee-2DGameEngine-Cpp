@@ -16,6 +16,9 @@
 #include<Interactuable.h>
 #include<Animation.h>
 #include<UI_System.h>
+#include<Inventory.h>
+#include<Combat_System.h>
+
 
 class Scene;
 

@@ -43,7 +43,6 @@ inline constexpr uint8_t ComponentName_to_ComponentIndex(const char* name ){
       case "combat"_hash:return components_types::COMBAT_SYSTEM_COMP;
       case "inventory"_hash:return components_types::INVENTORY_COMP;
       case "projectile"_hash:return components_types::PROJECTILE_COMP;
-      case "pickup"_hash:return components_types::PICKUP_COMP;
       case "cinematic"_hash:return components_types::CINEMATIC_COMP;
       case "IA_action"_hash:return components_types::IA_ACTION_DECISION_COMP;
       default: return components_types::UKNOW_COMP;
@@ -55,7 +54,7 @@ inline constexpr auto GetComponentKeysNames(){
     std::array<const char*,COMP_COUNT> keys={
       "transform","render","camera","collider","rigidbody","joint","animator","spriteComposer","UI",
       "player","enemy","interactuable","navigator","audio_source","light","combat","inventory","projectile",
-      "pickup","cinematic","IA_action"
+      "cinematic","IA_action"
     };
     return keys;
 }

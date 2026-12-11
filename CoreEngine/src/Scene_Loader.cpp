@@ -15,11 +15,11 @@ bool Scene_Loader::LoadSceneTiledXML(const char* filepath,Scene* target_scene,fl
         return false;
     }
 
-    EngineContext::get().get_audio().Free_System();
+    EngineContext::get().get_audio_sys().Free_System();
     EngineContext::get().get_font_sys().free_System();
     EngineContext::get().get_physic_mat_sys().free_system();
     EngineContext::get().get_texture_sys().free_memory();
-    EngineContext::get().get_physic().reset_world();
+    EngineContext::get().get_physic_engine().reset_world();
     EngineContext::get().get_drawContext().reset_system();
     EngineContext::get().get_script_sys().reset_scripts();
 
@@ -103,7 +103,7 @@ bool Scene_Loader::LoadSceneTiledXML(const char* filepath,Scene* target_scene,fl
 
     tilemap_sys->reserve_memory(layers_tilemap,w_map,h_map,w_tile);
     EngineContext::get().get_texture_sys().reserve_memory(tileset_count);
-    EngineContext::get().get_audio().reserve_memory(num_sounds,num_musics);
+    EngineContext::get().get_audio_sys().reserve_memory(num_sounds,num_musics);
     EngineContext::get().get_physic_mat_sys().reserve_memory(num_physic_materials);
     EngineContext::get().get_font_sys().reserve_memory(num_fonts);
     ui_entities.reserve(ui_count);
@@ -244,7 +244,7 @@ bool Scene_Loader::LoadSceneTiledXML(const char* filepath,Scene* target_scene,fl
                        src=props.get_string("src_sound","");
                        uint32_t hash_name=hashString(entityNode.attribute("name").as_string());
                        src="assets\\musics\\"+src;
-                       EngineContext::get().get_audio().add_clip(src.c_str(),true,hash_name);
+                       EngineContext::get().get_audio_sys().add_clip(src.c_str(),true,hash_name);
                        not_entity=true;
                        break;
                     }
@@ -258,7 +258,7 @@ bool Scene_Loader::LoadSceneTiledXML(const char* filepath,Scene* target_scene,fl
                        src=props.get_string("src_sound","");
                        uint32_t hash_name=hashString(entityNode.attribute("name").as_string());
                        src="assets\\sfx\\"+src;
-                       EngineContext::get().get_audio().add_clip(src.c_str(),false,hash_name);
+                       EngineContext::get().get_audio_sys().add_clip(src.c_str(),false,hash_name);
                        not_entity=true;
                        break;
                     }
@@ -338,6 +338,7 @@ bool Scene_Loader::LoadSceneTiledXML(const char* filepath,Scene* target_scene,fl
                       std::string alias_name=props.get_string("Alias_Script","");
                       uint8_t func_count=props.get_uint("Script_Functions_Count",0);
                       bool permanent=props.get_bool("Script_Is_Global",false);
+                      bool saveEntity_states=props.get_bool("Script_Save_EntityStates",false);
                       std::vector<std::string> func_script;
                       func_script.reserve(func_count);
                       for(uint8_t i=0;i<func_count;i++){
@@ -347,7 +348,7 @@ bool Scene_Loader::LoadSceneTiledXML(const char* filepath,Scene* target_scene,fl
                             func_script.push_back(func_target);
                          }
                       }
-                      EngineContext::get().get_script_sys().register_script(src_script,alias_name,func_script,permanent);
+                      EngineContext::get().get_script_sys().register_script(src_script,alias_name,func_script,permanent,saveEntity_states);
                       not_entity=true;
                    }
                    default:break;
@@ -455,7 +456,7 @@ void Scene_Loader::reassign_StringParams(Entity_Props& props,std::unordered_map<
     }
     Script_System script_sys=EngineContext::get().get_script_sys();
     std::vector<std::string> target_types={"player","enemy","interactuable"};
-    std::vector<std::string> functions_types={"update","on_trigger","on_collision","on_init","on_activate","on_desactivate","on_trigger_exit","on_collision_exit"};
+    std::vector<std::string> functions_types={"update","on_trigger","on_collision","on_init","on_activate","on_desactivate","on_trigger_exit","on_collision_exit","trigger_event"};
 
     for(std::string target:target_types){
         for(std::string function_target:functions_types){
